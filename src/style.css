@@ -67,3 +67,10 @@ body.picker-mode { overflow: auto; }
   .picker-head h1 { font-size: 22px; }
   .card .thumb { height: 76px; }
 }
+
+.credit { position: absolute; left: 12px; right: 12px; bottom: 36px; text-align: center; font-size: 11px; line-height: 1.4; opacity: .7; pointer-events: auto; }
+.credit a { color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 600px) {
+  .credit { bottom: 58px; font-size: 10px; }
+}

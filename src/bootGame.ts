@@ -146,6 +146,14 @@ function installHook(
     },
     playSolution: (ms?: number) => game.playSolution(ms),
     reset: () => game.reset(),
+    useHint: () => game.useHint(),
+    get hintsLeft() {
+      return game.hintsLeft;
+    },
+    nextHintPiece: () => {
+      const i = game.nextHintPiece();
+      return i < 0 ? null : def.pieces[i].id;
+    },
     get lastDrag() {
       return { ...dragDebug };
     },

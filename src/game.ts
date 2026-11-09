@@ -150,6 +150,12 @@ export class Game {
   }
   shakeCount = 0;
 
+  /** Hints remaining this round (OPC: 3 per game). */
+  hintsLeft = 3;
+  static readonly HINTS_PER_GAME = 3;
+  private hintPiece: number | null = null;
+  private hintUntil = 0;
+
   // ---------------- solved finale ----------------
   private finaleT = -1;
   private explodeDir: Vector3[] = [];
@@ -243,6 +249,8 @@ export class Game {
   reset(): void {
     resetState(this.state, this.def);
     this.finaleT = -1;
+    this.hintsLeft = Game.HINTS_PER_GAME;
+    this.clearHintGlow();
     this.s.fx?.stop();
     this.s.views.forEach((v, i) => {
       v.pos.set(this.state.offsets[i * 3], this.state.offsets[i * 3 + 1], this.state.offsets[i * 3 + 2]);
@@ -286,6 +294,53 @@ export class Game {
   private previewAxis: Axis = 0;
   private previewAmount = 0;
 
+
+  /** Index of the next solution piece that can move now, or -1. */
+  nextHintPiece(): number {
+    if (this.solved) return -1;
+    for (const m of this.def.solution) {
+      const mv = toMove(this.def, m);
+      if (this.state.removed[mv.piece]) continue;
+      if (canMove(this.state, mv.piece, mv.axis, mv.dir)) return mv.piece;
+    }
+    return -1;
+  }
+
+  /**
+   * Spend one hint: highlight the next solution piece (gold glow ~2.5s).
+   * Returns false if none left or nothing to hint.
+   */
+  useHint(): boolean {
+    if (this.solved || this.hintsLeft <= 0) return false;
+    const piece = this.nextHintPiece();
+    if (piece < 0) return false;
+    this.hintsLeft--;
+    this.hintPiece = piece;
+    this.hintUntil = performance.now() + 2500;
+    this.applyHintGlow();
+    this.emit();
+    return true;
+  }
+
+  private applyHintGlow(): void {
+    const piece = this.hintPiece;
+    this.s.views.forEach((v, i) => {
+      if (v.bounceT > 0) return;
+      if (i === piece) v.material.emissive.setRGB(0.55, 0.32, 0.04);
+      else if (i !== this.highlighted) v.material.emissive.setRGB(0, 0, 0);
+    });
+  }
+
+  private clearHintGlow(): void {
+    this.hintPiece = null;
+    this.hintUntil = 0;
+    this.s.views.forEach((v, i) => {
+      if (v.bounceT > 0) return;
+      if (i === this.highlighted) v.material.emissive.setRGB(0.12, 0.08, 0.02);
+      else v.material.emissive.setRGB(0, 0, 0);
+    });
+  }
+
   setHighlight(piece: number | null): void {
     this.s.views.forEach((v, i) => {
       if (v.bounceT > 0) return;
@@ -299,6 +354,7 @@ export class Game {
   /** Per-frame animation. No allocations. */
   update(dt: number): void {
     this.updateFinale(dt);
+    if (this.hintPiece !== null && performance.now() >= this.hintUntil) this.clearHintGlow();
     const u = this.s.unit;
     let moved = false;
     for (let i = 0; i < this.s.views.length; i++) {
@@ -325,7 +381,11 @@ export class Game {
         const t = 1 - v.bounceT / BOUNCE_TIME;
         // quick recoil, damped rebound
         this.scratch.addScaledVector(v.bounceDir, Math.sin(t * Math.PI) * Math.exp(-2.2 * t) * BOUNCE_DIST * 1.6);
-        if (v.bounceT === 0) v.material.emissive.setRGB(i === this.highlighted ? 0.12 : 0, i === this.highlighted ? 0.08 : 0, i === this.highlighted ? 0.02 : 0);
+        if (v.bounceT === 0) {
+          if (i === this.hintPiece) v.material.emissive.setRGB(0.55, 0.32, 0.04);
+          else if (i === this.highlighted) v.material.emissive.setRGB(0.12, 0.08, 0.02);
+          else v.material.emissive.setRGB(0, 0, 0);
+        }
         moved = true;
       }
       v.group.position.copy(this.scratch).multiplyScalar(u);
