@@ -134,3 +134,5 @@ URL 参数 `?q=low|mid|high` 或右上角 ⚙ 设置面板手动选（存在 loc
 调试钩子（给自动化测试用）：`window.__game.applyMove('A', 'x', 1)`、`playSolution()`、`reset()`、`state`、`camera()`、`lastDrag`、`stats`（首帧 / 完整画面就绪时间、每根三角形数）、`soundLog`、`piecePos(id)`、`finale`、`shakes`。
 
 十二根「Altekruse / 十二柱」体素改编自 [榫卯图志 / Chinese Joinery](https://chinesejoinery.com/zh/luban-lock/twelve-piece/)（兰木），源站写明 **许可 CC BY 4.0**（详见 `LICENSES.md`）。游戏内 `#luban12` 界面底部有出处与许可证链接；拆解序列在该几何上搜索并逐步碰撞验证。
+
+鸳鸯扣（`#yuanyangkou`）铁丝造型按 [不正常魔術方塊 鴛鴦扣](https://abnormalcube.blogspot.com/2021/12/puzzle-and-perplex-mandarin-duck.html) 照片描摹；线径/间隙/弯半径等均标 **ESTIMATE**（见 `src/yuanyangkou/geom.ts`）。解法依据抖音益智铁教程（左固定、右从下翻转 180°、上抽）。可复用模块 `src/ironring/`（API.md）。

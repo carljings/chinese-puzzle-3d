@@ -20,9 +20,9 @@ describe('PRODUCT-82 catalog', () => {
   });
 
   it('luban6/9/12 and other shipped toys are playable; the rest are coming', () => {
-    expect(playableIds()).toEqual(['luban6', 'luban9', 'luban12', 'huarongdao', 'kongmingqi', 'jiulianhuan']);
+    expect(playableIds()).toEqual(['luban6', 'luban9', 'luban12', 'huarongdao', 'kongmingqi', 'jiulianhuan', 'yuanyangkou']);
     for (const e of CATALOG) {
-      if (e.id === 'luban6' || e.id === 'luban9' || e.id === 'luban12' || e.id === 'huarongdao' || e.id === 'kongmingqi' || e.id === 'jiulianhuan') expect(e.status).toBe('playable');
+      if (e.id === 'luban6' || e.id === 'luban9' || e.id === 'luban12' || e.id === 'huarongdao' || e.id === 'kongmingqi' || e.id === 'jiulianhuan' || e.id === 'yuanyangkou') expect(e.status).toBe('playable');
       else expect(e.status).toBe('coming');
     }
   });
@@ -64,7 +64,7 @@ describe('PRODUCT-82 hash router', () => {
   });
 
   it('coming-soon or unknown ids fall back to picker (no 404)', () => {
-    expect(parseHash('#yuanyang').kind).toBe('picker');
+    expect(parseHash('#crossbuckle').kind).toBe('picker');
     expect(parseHash('#nope').kind).toBe('picker');
   });
 });
