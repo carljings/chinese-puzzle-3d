@@ -211,7 +211,11 @@ export async function bootKongming(
     solved = isWon(state, board, false);
     stuck = !solved && !hasAnyMove(state, table);
     if (solved) {
-      titleExtra = isWon(state, board, true) ? '中心称霸' : '一子通关';
+      if (isWon(state, board, true)) {
+        titleExtra = board.goalIsBoardCenter === false ? `目标孔 ${board.holes[board.goalCenter].label}` : '中心称霸';
+      } else {
+        titleExtra = '一子通关';
+      }
       sound.play('pop', 1);
     }
   }
@@ -270,14 +274,15 @@ export async function bootKongming(
         <div class="title">${def.name.zh}<span>${board.name.zh}</span></div>
         <div class="stat">步数 <b id="moves">0</b></div>
         <div class="stat">剩余 <b id="pegs">0</b></div>
+        <div class="stat">目标 <b id="goalhole"></b></div>
         <button id="hintbtn" type="button">提示 <b id="hintleft">3</b></button>
         <button id="undo" type="button">撤销</button>
         <button id="reset" type="button">重置</button>
         <select id="layout" class="layout-sel">${boardOpts}</select>
       </div>
-      <div class="hint" id="hint">点选棋子再点空位跳吃 · 正交跳过邻子 · 剩一子通关，留在正中心有称号</div>
+      <div class="hint" id="hint">点选棋子再点空位跳吃 · 正交跳过邻子 · 剩一子通关；目标孔见界面（法式盘不在正中心）</div>
       <div class="banner" id="banner" hidden><div class="big" id="btitle">通关</div><div class="small"><span id="bmoves"></span> 步 · 剩 1 子</div></div>
-      <div class="credit" id="credit">盘型出处见数据文件 · <a href="${board.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a></div>
+      <div class="credit" id="credit">盘型出处见数据文件 · <a href="${board.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a>${board.goalIsBoardCenter === false ? ' · 法式开局非整盘中心空（中心空无解）' : ''}</div>
       <div class="tier">画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}</div>
     `;
     ui.querySelector('#back')!.addEventListener('click', () => opts.onBack());
@@ -325,6 +330,11 @@ export async function bootKongming(
     const refresh = () => {
       (ui.querySelector('#moves') as HTMLElement).textContent = String(state.moveCount);
       (ui.querySelector('#pegs') as HTMLElement).textContent = String(state.pegs);
+      const goalEl = ui.querySelector('#goalhole') as HTMLElement | null;
+      if (goalEl) {
+        const g = board.holes[board.goalCenter];
+        goalEl.textContent = board.goalIsBoardCenter === false ? `${g.label}（非中心）` : `${g.label}·中心`;
+      }
       (ui.querySelector('#hintleft') as HTMLElement).textContent = String(hintsLeft);
       const btn = ui.querySelector<HTMLButtonElement>('#hintbtn')!;
       btn.disabled = hintsLeft <= 0 || solved;

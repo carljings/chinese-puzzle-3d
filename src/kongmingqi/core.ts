@@ -104,3 +104,38 @@ export function hasAnyMove(state: PegState, table: Move[]): boolean {
 export function findMove(table: Move[], from: number, to: number): Move | undefined {
   return table.find((m) => m.from === from && m.to === to);
 }
+
+/** Wikipedia / Hans Zantema A·B·C diagonal labels for the European 7×7 embedding. */
+const ZANTEMA_ABC: Array<Array<'A' | 'B' | 'C' | null>> = [
+  [null, null, 'A', 'B', 'C', null, null],
+  [null, 'A', 'B', 'C', 'A', 'B', null],
+  ['A', 'B', 'C', 'A', 'B', 'C', 'A'],
+  ['B', 'C', 'A', 'B', 'C', 'A', 'B'],
+  ['C', 'A', 'B', 'C', 'A', 'B', 'C'],
+  [null, 'B', 'C', 'A', 'B', 'C', null],
+  [null, null, 'A', 'B', 'C', null, null],
+];
+
+export function zantemaCounts(holes: Hole[], emptyId: number): { A: number; B: number; C: number } {
+  const c = { A: 0, B: 0, C: 0 };
+  for (const h of holes) {
+    if (h.id === emptyId) continue;
+    const lab = ZANTEMA_ABC[h.y]?.[h.x];
+    if (!lab) throw new Error(`hole (${h.x},${h.y}) outside Zantema map`);
+    c[lab]++;
+  }
+  return c;
+}
+
+/**
+ * Zantema invariant: each move flips the parity of A, B, and C counts together.
+ * Starting with all three counts the same parity (e.g. center vacancy 12/12/12)
+ * can never reach a single peg (parities 1/0/0).
+ */
+export function zantemaAllowsSinglePeg(holes: Hole[], emptyId: number): boolean {
+  const c = zantemaCounts(holes, emptyId);
+  const pa = c.A % 2;
+  const pb = c.B % 2;
+  const pc = c.C % 2;
+  return !(pa === pb && pb === pc);
+}

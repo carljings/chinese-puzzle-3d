@@ -12,6 +12,9 @@ import {
   isOccupied,
   isWon,
   legalMoves,
+  zantemaAllowsSinglePeg,
+  zantemaCounts,
+  holeIndexByXY,
 } from '../src/kongmingqi/core';
 import { replaySolution, validateBoard } from '../src/kongmingqi/solve';
 
@@ -85,5 +88,42 @@ describe('PRODUCT-79 English solution replay', () => {
     expect(end.pegs).toBe(1);
     expect(isWon(end, board, true)).toBe(true);
     expect(end.moveCount).toBe(31);
+  });
+});
+
+
+describe('PRODUCT-79 French 37 solvable opening (not center)', () => {
+  const board = def.boards.find((b) => b.id === 'french37')!;
+  const table = buildMoveTable(board.holes);
+
+  it('starts at Wikipedia European solvable vacancy a3 (0,2), finishes a5 (0,4)', () => {
+    const start = board.holes[board.startEmpty];
+    const goal = board.holes[board.goalCenter];
+    expect(start).toMatchObject({ x: 0, y: 2 });
+    expect(goal).toMatchObject({ x: 0, y: 4 });
+    expect(board.goalIsBoardCenter).toBe(false);
+    expect(board.solution.length).toBe(35);
+  });
+
+  it('replays published Wikipedia 35-jump solution to one peg at a5', () => {
+    const end = replaySolution(board, table, board.solution);
+    expect(end.pegs).toBe(1);
+    expect(isWon(end, board, true)).toBe(true);
+    expect(end.moveCount).toBe(35);
+  });
+
+  it('Zantema A/B/C invariant: center vacancy cannot reach one peg', () => {
+    const center = holeIndexByXY(board.holes, 3, 3);
+    expect(center).toBeGreaterThanOrEqual(0);
+    const counts = zantemaCounts(board.holes, center);
+    expect(counts).toEqual({ A: 12, B: 12, C: 12 });
+    expect(zantemaAllowsSinglePeg(board.holes, center)).toBe(false);
+    // chosen start remains in a solvable class
+    expect(zantemaAllowsSinglePeg(board.holes, board.startEmpty)).toBe(true);
+  });
+
+  it('data must not regress to the unsolvable center start', () => {
+    const center = holeIndexByXY(board.holes, 3, 3);
+    expect(board.startEmpty).not.toBe(center);
   });
 });
