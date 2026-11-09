@@ -3,7 +3,7 @@ export const easeOutCubic = (x: number): number => 1 - (1 - x) ** 3;
 export const easeInOutCubic = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 
 /**
- * Damped spring step for the key piece: overshoots by ~13 % of the step, settles by x=1 and
+ * Damped spring step for the key piece: overshoots by ~15 % of the step, settles by x=1 and
  * lands exactly on 1. Only used when the cell beyond the target is free, so the overshoot never
  * enters another piece.
  */
