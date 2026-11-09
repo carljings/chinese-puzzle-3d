@@ -1,0 +1,606 @@
+{
+  "id": "kongmingqi",
+  "name": {
+    "zh": "孔明棋",
+    "en": "Peg Solitaire"
+  },
+  "boards": [
+    {
+      "id": "english33",
+      "name": {
+        "zh": "英式 33 孔",
+        "en": "English 33-hole"
+      },
+      "shape": "english33",
+      "holes": [
+        {
+          "id": 0,
+          "x": 2,
+          "y": 0,
+          "label": "c1"
+        },
+        {
+          "id": 1,
+          "x": 3,
+          "y": 0,
+          "label": "d1"
+        },
+        {
+          "id": 2,
+          "x": 4,
+          "y": 0,
+          "label": "e1"
+        },
+        {
+          "id": 3,
+          "x": 2,
+          "y": 1,
+          "label": "c2"
+        },
+        {
+          "id": 4,
+          "x": 3,
+          "y": 1,
+          "label": "d2"
+        },
+        {
+          "id": 5,
+          "x": 4,
+          "y": 1,
+          "label": "e2"
+        },
+        {
+          "id": 6,
+          "x": 0,
+          "y": 2,
+          "label": "a3"
+        },
+        {
+          "id": 7,
+          "x": 1,
+          "y": 2,
+          "label": "b3"
+        },
+        {
+          "id": 8,
+          "x": 2,
+          "y": 2,
+          "label": "c3"
+        },
+        {
+          "id": 9,
+          "x": 3,
+          "y": 2,
+          "label": "d3"
+        },
+        {
+          "id": 10,
+          "x": 4,
+          "y": 2,
+          "label": "e3"
+        },
+        {
+          "id": 11,
+          "x": 5,
+          "y": 2,
+          "label": "f3"
+        },
+        {
+          "id": 12,
+          "x": 6,
+          "y": 2,
+          "label": "g3"
+        },
+        {
+          "id": 13,
+          "x": 0,
+          "y": 3,
+          "label": "a4"
+        },
+        {
+          "id": 14,
+          "x": 1,
+          "y": 3,
+          "label": "b4"
+        },
+        {
+          "id": 15,
+          "x": 2,
+          "y": 3,
+          "label": "c4"
+        },
+        {
+          "id": 16,
+          "x": 3,
+          "y": 3,
+          "label": "d4"
+        },
+        {
+          "id": 17,
+          "x": 4,
+          "y": 3,
+          "label": "e4"
+        },
+        {
+          "id": 18,
+          "x": 5,
+          "y": 3,
+          "label": "f4"
+        },
+        {
+          "id": 19,
+          "x": 6,
+          "y": 3,
+          "label": "g4"
+        },
+        {
+          "id": 20,
+          "x": 0,
+          "y": 4,
+          "label": "a5"
+        },
+        {
+          "id": 21,
+          "x": 1,
+          "y": 4,
+          "label": "b5"
+        },
+        {
+          "id": 22,
+          "x": 2,
+          "y": 4,
+          "label": "c5"
+        },
+        {
+          "id": 23,
+          "x": 3,
+          "y": 4,
+          "label": "d5"
+        },
+        {
+          "id": 24,
+          "x": 4,
+          "y": 4,
+          "label": "e5"
+        },
+        {
+          "id": 25,
+          "x": 5,
+          "y": 4,
+          "label": "f5"
+        },
+        {
+          "id": 26,
+          "x": 6,
+          "y": 4,
+          "label": "g5"
+        },
+        {
+          "id": 27,
+          "x": 2,
+          "y": 5,
+          "label": "c6"
+        },
+        {
+          "id": 28,
+          "x": 3,
+          "y": 5,
+          "label": "d6"
+        },
+        {
+          "id": 29,
+          "x": 4,
+          "y": 5,
+          "label": "e6"
+        },
+        {
+          "id": 30,
+          "x": 2,
+          "y": 6,
+          "label": "c7"
+        },
+        {
+          "id": 31,
+          "x": 3,
+          "y": 6,
+          "label": "d7"
+        },
+        {
+          "id": 32,
+          "x": 4,
+          "y": 6,
+          "label": "e7"
+        }
+      ],
+      "startEmpty": 16,
+      "goalCenter": 16,
+      "sources": [
+        {
+          "title": "Wikipedia — Peg solitaire (English board, Bergholt solution)",
+          "url": "https://en.wikipedia.org/wiki/Peg_solitaire",
+          "note": "33-hole English cross; Bergholt (1912) shortest 18 multi-jumps expanded to 31 single orthogonal jumps to center."
+        },
+        {
+          "title": "George Bell — English 33-hole",
+          "url": "https://www.gibell.net/pegsolitaire/English/index.html"
+        },
+        {
+          "title": "Wolfram MathWorld — Peg Solitaire",
+          "url": "https://mathworld.wolfram.com/PegSolitaire.html"
+        }
+      ],
+      "solution": [
+        [
+          4,
+          16
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          17,
+          5
+        ],
+        [
+          29,
+          17
+        ],
+        [
+          26,
+          24
+        ],
+        [
+          23,
+          25
+        ],
+        [
+          12,
+          26
+        ],
+        [
+          26,
+          24
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          21,
+          23
+        ],
+        [
+          23,
+          25
+        ],
+        [
+          25,
+          11
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          9,
+          7
+        ],
+        [
+          30,
+          22
+        ],
+        [
+          15,
+          27
+        ],
+        [
+          32,
+          30
+        ],
+        [
+          30,
+          22
+        ],
+        [
+          20,
+          6
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          10,
+          24
+        ],
+        [
+          3,
+          15
+        ],
+        [
+          15,
+          27
+        ],
+        [
+          27,
+          29
+        ],
+        [
+          29,
+          17
+        ],
+        [
+          17,
+          15
+        ],
+        [
+          14,
+          16
+        ]
+      ]
+    },
+    {
+      "id": "french37",
+      "name": {
+        "zh": "法式 37 孔",
+        "en": "French 37-hole"
+      },
+      "shape": "french37",
+      "holes": [
+        {
+          "id": 0,
+          "x": 2,
+          "y": 0,
+          "label": "c1"
+        },
+        {
+          "id": 1,
+          "x": 3,
+          "y": 0,
+          "label": "d1"
+        },
+        {
+          "id": 2,
+          "x": 4,
+          "y": 0,
+          "label": "e1"
+        },
+        {
+          "id": 3,
+          "x": 1,
+          "y": 1,
+          "label": "b2"
+        },
+        {
+          "id": 4,
+          "x": 2,
+          "y": 1,
+          "label": "c2"
+        },
+        {
+          "id": 5,
+          "x": 3,
+          "y": 1,
+          "label": "d2"
+        },
+        {
+          "id": 6,
+          "x": 4,
+          "y": 1,
+          "label": "e2"
+        },
+        {
+          "id": 7,
+          "x": 5,
+          "y": 1,
+          "label": "f2"
+        },
+        {
+          "id": 8,
+          "x": 0,
+          "y": 2,
+          "label": "a3"
+        },
+        {
+          "id": 9,
+          "x": 1,
+          "y": 2,
+          "label": "b3"
+        },
+        {
+          "id": 10,
+          "x": 2,
+          "y": 2,
+          "label": "c3"
+        },
+        {
+          "id": 11,
+          "x": 3,
+          "y": 2,
+          "label": "d3"
+        },
+        {
+          "id": 12,
+          "x": 4,
+          "y": 2,
+          "label": "e3"
+        },
+        {
+          "id": 13,
+          "x": 5,
+          "y": 2,
+          "label": "f3"
+        },
+        {
+          "id": 14,
+          "x": 6,
+          "y": 2,
+          "label": "g3"
+        },
+        {
+          "id": 15,
+          "x": 0,
+          "y": 3,
+          "label": "a4"
+        },
+        {
+          "id": 16,
+          "x": 1,
+          "y": 3,
+          "label": "b4"
+        },
+        {
+          "id": 17,
+          "x": 2,
+          "y": 3,
+          "label": "c4"
+        },
+        {
+          "id": 18,
+          "x": 3,
+          "y": 3,
+          "label": "d4"
+        },
+        {
+          "id": 19,
+          "x": 4,
+          "y": 3,
+          "label": "e4"
+        },
+        {
+          "id": 20,
+          "x": 5,
+          "y": 3,
+          "label": "f4"
+        },
+        {
+          "id": 21,
+          "x": 6,
+          "y": 3,
+          "label": "g4"
+        },
+        {
+          "id": 22,
+          "x": 0,
+          "y": 4,
+          "label": "a5"
+        },
+        {
+          "id": 23,
+          "x": 1,
+          "y": 4,
+          "label": "b5"
+        },
+        {
+          "id": 24,
+          "x": 2,
+          "y": 4,
+          "label": "c5"
+        },
+        {
+          "id": 25,
+          "x": 3,
+          "y": 4,
+          "label": "d5"
+        },
+        {
+          "id": 26,
+          "x": 4,
+          "y": 4,
+          "label": "e5"
+        },
+        {
+          "id": 27,
+          "x": 5,
+          "y": 4,
+          "label": "f5"
+        },
+        {
+          "id": 28,
+          "x": 6,
+          "y": 4,
+          "label": "g5"
+        },
+        {
+          "id": 29,
+          "x": 1,
+          "y": 5,
+          "label": "b6"
+        },
+        {
+          "id": 30,
+          "x": 2,
+          "y": 5,
+          "label": "c6"
+        },
+        {
+          "id": 31,
+          "x": 3,
+          "y": 5,
+          "label": "d6"
+        },
+        {
+          "id": 32,
+          "x": 4,
+          "y": 5,
+          "label": "e6"
+        },
+        {
+          "id": 33,
+          "x": 5,
+          "y": 5,
+          "label": "f6"
+        },
+        {
+          "id": 34,
+          "x": 2,
+          "y": 6,
+          "label": "c7"
+        },
+        {
+          "id": 35,
+          "x": 3,
+          "y": 6,
+          "label": "d7"
+        },
+        {
+          "id": 36,
+          "x": 4,
+          "y": 6,
+          "label": "e7"
+        }
+      ],
+      "startEmpty": 18,
+      "goalCenter": 18,
+      "sources": [
+        {
+          "title": "Wikipedia — Peg solitaire (European / French 37-hole board)",
+          "url": "https://en.wikipedia.org/wiki/Peg_solitaire",
+          "note": "37-hole diamond; center vacancy start."
+        },
+        {
+          "title": "MathWorld — Peg Solitaire",
+          "url": "https://mathworld.wolfram.com/PegSolitaire.html"
+        }
+      ],
+      "solution": []
+    }
+  ]
+}

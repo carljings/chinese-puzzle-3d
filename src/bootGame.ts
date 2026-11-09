@@ -1,10 +1,10 @@
-import type { BootHandles } from './bootTypes';
+import type { BootHandles } from "./bootTypes";
 
 export type { BootHandles };
 
 /**
  * Thin puzzle router. Intentionally imports no three/scene/game modules so
- * opening a custom puzzle (华容道) does not parse the Luban boot chunk.
+ * opening one puzzle does not parse any other game's boot chunk.
  */
 export async function bootGame(
   puzzleId: string,
@@ -12,10 +12,22 @@ export async function bootGame(
   ui: HTMLElement,
   opts: { onBack: () => void },
 ): Promise<BootHandles> {
-  if (puzzleId === 'huarongdao' || puzzleId === 'huarong') {
-    const { bootHuarong } = await import('./huarong/boot');
+  if (puzzleId === "huarongdao" || puzzleId === "huarong") {
+    const { bootHuarong } = await import("./huarong/boot");
     return bootHuarong(puzzleId, stage, ui, opts);
   }
-  const { bootLuban } = await import('./bootLuban');
+  if (puzzleId === "kongmingqi" || puzzleId === "pegsol") {
+    const { bootKongming } = await import("./kongmingqi/boot");
+    return bootKongming(puzzleId, stage, ui, opts);
+  }
+  if (puzzleId === "jiulianhuan" || puzzleId === "rings") {
+    const { bootJiulian } = await import("./jiulianhuan/boot");
+    return bootJiulian(puzzleId, stage, ui, opts);
+  }
+  if (puzzleId === "yuanyangkou" || puzzleId === "yuanyang") {
+    const { bootYuanyang } = await import("./yuanyangkou/boot");
+    return bootYuanyang(puzzleId, stage, ui, opts);
+  }
+  const { bootLuban } = await import("./bootLuban");
   return bootLuban(puzzleId, stage, ui, opts);
 }

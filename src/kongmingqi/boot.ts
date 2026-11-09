@@ -1,0 +1,439 @@
+import {
+  AmbientLight,
+  BoxGeometry,
+  Color,
+  CylinderGeometry,
+  DirectionalLight,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Raycaster,
+  Scene,
+  SphereGeometry,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { gpuString, resolveQuality } from '../quality';
+import { Sound } from '../audio/sound';
+import { loadWoodTextures, createWoodMaterial, stickTint } from '../render/woodMaterial';
+import type { BootHandles } from '../bootGame';
+import raw from '../data/kongmingqi.json';
+import type { BoardDef, KongmingDef } from './types';
+import {
+  applyMove,
+  buildMoveTable,
+  cloneState,
+  createState,
+  findMove,
+  hasAnyMove,
+  isOccupied,
+  isWon,
+  legalMoves,
+} from './core';
+import { hintMove, validateBoard } from './solve';
+
+const CELL = 1.05;
+
+function holeWorld(board: BoardDef, holeId: number): Vector3 {
+  const h = board.holes[holeId];
+  const xs = board.holes.map((q) => q.x);
+  const ys = board.holes.map((q) => q.y);
+  const midX = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const midY = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return new Vector3((h.x - midX) * CELL, 0.38, (h.y - midY) * CELL);
+}
+
+export async function bootKongming(
+  _puzzleId: string,
+  stage: HTMLElement,
+  ui: HTMLElement,
+  opts: { onBack: () => void },
+): Promise<BootHandles> {
+  const def = raw as KongmingDef;
+  document.title = `${def.name.zh} · ${def.name.en}`;
+  let boardIndex = 0;
+  let board: BoardDef = def.boards[boardIndex];
+  validateBoard(board);
+  let table = buildMoveTable(board.holes);
+
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const { preset, source, auto } = resolveQuality(gpuString(renderer.getContext()));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, preset.pixelRatioCap));
+  renderer.setSize(stage.clientWidth, stage.clientHeight);
+  renderer.outputColorSpace = SRGBColorSpace;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new Scene();
+  scene.background = new Color('#efe6d6');
+  const camera = new PerspectiveCamera(42, stage.clientWidth / stage.clientHeight, 0.1, 100);
+  camera.position.set(0, 13.5, 9.5);
+  camera.lookAt(0, 0, 0);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enablePan = false;
+  controls.minDistance = 8;
+  controls.maxDistance = 22;
+  controls.maxPolarAngle = Math.PI / 2.15;
+  controls.target.set(0, 0, 0);
+
+  scene.add(new AmbientLight(0xfff6e8, 0.85));
+  const sun = new DirectionalLight(0xfff3e2, 1.55);
+  sun.position.set(5, 12, 6);
+  scene.add(sun);
+
+  let tex: Awaited<ReturnType<typeof loadWoodTextures>> | null = null;
+  try {
+    tex = await loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy());
+  } catch (e) {
+    console.warn('wood textures unavailable', e);
+  }
+
+  const boardGroup = new Group();
+  scene.add(boardGroup);
+  const pegGroup = new Group();
+  scene.add(pegGroup);
+
+  type PegView = { id: number; mesh: Mesh; mat: MeshStandardMaterial };
+  let pegViews: PegView[] = [];
+  let holeMeshes: Mesh[] = [];
+
+  let state = createState(board);
+  const undo: ReturnType<typeof cloneState>[] = [];
+  let hintsLeft = 3;
+  let solved = false;
+  let stuck = false;
+  let selected: number | null = null;
+  let titleExtra = '';
+  const sound = new Sound();
+  const listeners: Array<() => void> = [];
+  const emit = () => listeners.forEach((f) => f());
+  const ray = new Raycaster();
+  const pointer = new Vector2();
+
+  function boardSpan() {
+    const xs = board.holes.map((q) => q.x);
+    const ys = board.holes.map((q) => q.y);
+    return {
+      w: (Math.max(...xs) - Math.min(...xs) + 1.6) * CELL,
+      d: (Math.max(...ys) - Math.min(...ys) + 1.6) * CELL,
+    };
+  }
+
+  function rebuildBoardMesh() {
+    while (boardGroup.children.length) {
+      const m = boardGroup.children.pop() as Mesh;
+      m.geometry.dispose();
+      (m.material as MeshStandardMaterial).dispose();
+    }
+    holeMeshes = [];
+    const { w, d } = boardSpan();
+    let trayMat: MeshStandardMaterial;
+    if (tex) {
+      trayMat = createWoodMaterial(preset, tex, {
+        longAxis: 0,
+        tint: stickTint('#6b4a2e', 1),
+        offset: new Vector3(0.12, 0.21, 0.07),
+      });
+      const geo = new BoxGeometry(w, 0.35, d);
+      const nVert = geo.attributes.position.count;
+      geo.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
+      const tray = new Mesh(geo, trayMat);
+      tray.position.y = -0.05;
+      boardGroup.add(tray);
+    } else {
+      const tray = new Mesh(new BoxGeometry(w, 0.35, d), new MeshStandardMaterial({ color: '#6b4a2e', roughness: 0.85 }));
+      tray.position.y = -0.05;
+      boardGroup.add(tray);
+    }
+    for (const h of board.holes) {
+      const dent = new Mesh(
+        new CylinderGeometry(0.36, 0.32, 0.1, 18),
+        new MeshStandardMaterial({ color: '#3a2416', roughness: 0.95 }),
+      );
+      const p = holeWorld(board, h.id);
+      dent.position.set(p.x, 0.12, p.z);
+      dent.userData.holeId = h.id;
+      boardGroup.add(dent);
+      holeMeshes.push(dent);
+    }
+  }
+
+  function rebuildPegs() {
+    while (pegGroup.children.length) {
+      const m = pegGroup.children.pop() as Mesh;
+      m.geometry.dispose();
+      (m.material as MeshStandardMaterial).dispose();
+    }
+    pegViews = [];
+    for (const h of board.holes) {
+      if (!isOccupied(state, h.id)) continue;
+      let mat: MeshStandardMaterial;
+      if (tex) {
+        mat = createWoodMaterial(preset, tex, {
+          longAxis: 1,
+          tint: stickTint('#c47a3a', h.id),
+          offset: new Vector3(h.id * 0.13, h.id * 0.07, h.id * 0.09),
+        });
+        const geo = new SphereGeometry(0.34, 20, 16);
+        const nVert = geo.attributes.position.count;
+        geo.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
+        const mesh = new Mesh(geo, mat);
+        mesh.position.copy(holeWorld(board, h.id));
+        mesh.userData.holeId = h.id;
+        pegGroup.add(mesh);
+        pegViews.push({ id: h.id, mesh, mat });
+      } else {
+        mat = new MeshStandardMaterial({ color: '#c47a3a', roughness: 0.45, metalness: 0.05 });
+        const mesh = new Mesh(new SphereGeometry(0.34, 20, 16), mat);
+        mesh.position.copy(holeWorld(board, h.id));
+        mesh.userData.holeId = h.id;
+        pegGroup.add(mesh);
+        pegViews.push({ id: h.id, mesh, mat });
+      }
+    }
+    syncSelection();
+  }
+
+  function syncSelection() {
+    for (const v of pegViews) {
+      const on = selected === v.id;
+      v.mesh.scale.setScalar(on ? 1.15 : 1);
+      v.mat.emissive = new Color(on ? '#5a3010' : '#000000');
+      v.mat.emissiveIntensity = on ? 0.35 : 0;
+    }
+  }
+
+  function refreshOutcome() {
+    solved = isWon(state, board, false);
+    stuck = !solved && !hasAnyMove(state, table);
+    if (solved) {
+      titleExtra = isWon(state, board, true) ? '中心称霸' : '一子通关';
+      sound.play('pop', 1);
+    }
+  }
+
+  function tryJump(from: number, to: number): boolean {
+    const m = findMove(table, from, to);
+    if (!m) {
+      sound.play('knock', 0.45);
+      return false;
+    }
+    const prev = cloneState(state);
+    if (!applyMove(state, m)) {
+      sound.play('knock', 0.45);
+      return false;
+    }
+    undo.push(prev);
+    selected = null;
+    sound.play('clack', 0.45);
+    rebuildPegs();
+    refreshOutcome();
+    emit();
+    return true;
+  }
+
+  function useHint() {
+    if (hintsLeft <= 0 || solved) return;
+    const m = hintMove(board, table, state);
+    if (!m) {
+      sound.play('knock', 0.4);
+      return;
+    }
+    hintsLeft--;
+    selected = m.from;
+    syncSelection();
+    // flash destination dent
+    const dent = holeMeshes.find((h) => h.userData.holeId === m.to);
+    if (dent) {
+      const mat = dent.material as MeshStandardMaterial;
+      const old = mat.color.clone();
+      mat.color.set('#e8b86d');
+      setTimeout(() => mat.color.copy(old), 600);
+    }
+    emit();
+  }
+
+  function mountUi() {
+    const boardOpts = def.boards
+      .map(
+        (b, i) =>
+          `<option value="${i}"${i === boardIndex ? ' selected' : ''}>${b.name.zh}</option>`,
+      )
+      .join('');
+    ui.innerHTML = `
+      <div class="bar">
+        <button id="back" type="button" class="back">← 选关</button>
+        <div class="title">${def.name.zh}<span>${board.name.zh}</span></div>
+        <div class="stat">步数 <b id="moves">0</b></div>
+        <div class="stat">剩余 <b id="pegs">0</b></div>
+        <button id="hintbtn" type="button">提示 <b id="hintleft">3</b></button>
+        <button id="undo" type="button">撤销</button>
+        <button id="reset" type="button">重置</button>
+        <select id="layout" class="layout-sel">${boardOpts}</select>
+      </div>
+      <div class="hint" id="hint">点选棋子再点空位跳吃 · 正交跳过邻子 · 剩一子通关，留在正中心有称号</div>
+      <div class="banner" id="banner" hidden><div class="big" id="btitle">通关</div><div class="small"><span id="bmoves"></span> 步 · 剩 1 子</div></div>
+      <div class="credit" id="credit">盘型出处见数据文件 · <a href="${board.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a></div>
+      <div class="tier">画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}</div>
+    `;
+    ui.querySelector('#back')!.addEventListener('click', () => opts.onBack());
+    ui.querySelector('#reset')!.addEventListener('click', () => {
+      state = createState(board);
+      undo.length = 0;
+      hintsLeft = 3;
+      solved = false;
+      stuck = false;
+      selected = null;
+      titleExtra = '';
+      rebuildPegs();
+      emit();
+    });
+    ui.querySelector('#undo')!.addEventListener('click', () => {
+      const prev = undo.pop();
+      if (!prev) return;
+      state = prev;
+      solved = false;
+      stuck = false;
+      selected = null;
+      titleExtra = '';
+      rebuildPegs();
+      emit();
+      sound.play('clack', 0.4);
+    });
+    ui.querySelector('#hintbtn')!.addEventListener('click', () => useHint());
+    ui.querySelector<HTMLSelectElement>('#layout')!.addEventListener('change', (e) => {
+      boardIndex = Number((e.target as HTMLSelectElement).value);
+      board = def.boards[boardIndex];
+      validateBoard(board);
+      table = buildMoveTable(board.holes);
+      state = createState(board);
+      undo.length = 0;
+      hintsLeft = 3;
+      solved = false;
+      stuck = false;
+      selected = null;
+      titleExtra = '';
+      rebuildBoardMesh();
+      rebuildPegs();
+      mountUi();
+      emit();
+    });
+    const refresh = () => {
+      (ui.querySelector('#moves') as HTMLElement).textContent = String(state.moveCount);
+      (ui.querySelector('#pegs') as HTMLElement).textContent = String(state.pegs);
+      (ui.querySelector('#hintleft') as HTMLElement).textContent = String(hintsLeft);
+      const btn = ui.querySelector<HTMLButtonElement>('#hintbtn')!;
+      btn.disabled = hintsLeft <= 0 || solved;
+      const banner = ui.querySelector<HTMLElement>('#banner')!;
+      banner.hidden = !(solved || stuck);
+      if (solved) {
+        (ui.querySelector('#btitle') as HTMLElement).textContent = titleExtra || '一子通关';
+        (ui.querySelector('#bmoves') as HTMLElement).textContent = String(state.moveCount);
+      } else if (stuck) {
+        (ui.querySelector('#btitle') as HTMLElement).textContent = '无子可跳';
+        (ui.querySelector('#bmoves') as HTMLElement).textContent = String(state.moveCount);
+      }
+    };
+    listeners.length = 0;
+    listeners.push(refresh);
+    refresh();
+  }
+
+  rebuildBoardMesh();
+  rebuildPegs();
+  mountUi();
+
+  function setPointer(e: PointerEvent) {
+    const r = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  }
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (solved) return;
+    setPointer(e);
+    ray.setFromCamera(pointer, camera);
+    const pegHits = ray.intersectObjects(pegViews.map((v) => v.mesh));
+    if (pegHits.length) {
+      const id = pegHits[0].object.userData.holeId as number;
+      if (selected !== null && selected !== id) {
+        // try jump selected -> this peg's hole? invalid; reselect
+        selected = id;
+        syncSelection();
+        return;
+      }
+      selected = selected === id ? null : id;
+      syncSelection();
+      sound.play('clack', 0.25);
+      return;
+    }
+    const holeHits = ray.intersectObjects(holeMeshes);
+    if (holeHits.length && selected !== null) {
+      const to = holeHits[0].object.userData.holeId as number;
+      tryJump(selected, to);
+    }
+  };
+  renderer.domElement.addEventListener('pointerup', onPointerUp);
+
+  const onResize = () => {
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.updateProjectionMatrix();
+  };
+  window.addEventListener('resize', onResize);
+
+  let running = true;
+  let raf = 0;
+  const frame = () => {
+    if (!running) return;
+    controls.update();
+    renderer.render(scene, camera);
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+
+  (window as unknown as { __game: unknown }).__game = {
+    kind: 'kongmingqi',
+    def,
+    board: () => board.id,
+    get state() {
+      return {
+        moves: state.moveCount,
+        pegs: state.pegs,
+        solved,
+        stuck,
+        occupied: board.holes.filter((h) => isOccupied(state, h.id)).map((h) => h.id),
+      };
+    },
+    get hintsLeft() {
+      return hintsLeft;
+    },
+    useHint: () => useHint(),
+    reset: () => ui.querySelector<HTMLButtonElement>('#reset')?.click(),
+    undo: () => ui.querySelector<HTMLButtonElement>('#undo')?.click(),
+    jump: (from: number, to: number) => tryJump(from, to),
+    legal: () => legalMoves(state, table),
+    select: (id: number | null) => {
+      selected = id;
+      syncSelection();
+    },
+  };
+
+  return {
+    dispose: () => {
+      running = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      ui.innerHTML = '';
+      renderer.dispose();
+      renderer.domElement.remove();
+      delete (window as unknown as { __game?: unknown }).__game;
+      document.title = '3D 传统益智 · 选关';
+    },
+  };
+}
