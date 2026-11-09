@@ -20,9 +20,9 @@ describe('PRODUCT-82 catalog', () => {
   });
 
   it('luban6 and luban9 are playable; the rest are coming', () => {
-    expect(playableIds()).toEqual(['luban6', 'luban9', 'huarongdao', 'kongmingqi']);
+    expect(playableIds()).toEqual(['luban6', 'luban9', 'huarongdao', 'kongmingqi', 'jiulianhuan']);
     for (const e of CATALOG) {
-      if (e.id === 'luban6' || e.id === 'luban9' || e.id === 'huarongdao' || e.id === 'kongmingqi') expect(e.status).toBe('playable');
+      if (e.id === 'luban6' || e.id === 'luban9' || e.id === 'huarongdao' || e.id === 'kongmingqi' || e.id === 'jiulianhuan') expect(e.status).toBe('playable');
       else expect(e.status).toBe('coming');
     }
   });
@@ -59,6 +59,7 @@ describe('PRODUCT-82 hash router', () => {
     expect(parseHash('#luban9')).toEqual({ kind: 'game', id: 'luban9', entry: findEntry('luban9') });
     expect(parseHash('#huarongdao')).toEqual({ kind: 'game', id: 'huarongdao', entry: findEntry('huarongdao') });
     expect(parseHash('#kongmingqi')).toEqual({ kind: 'game', id: 'kongmingqi', entry: findEntry('kongmingqi') });
+    expect(parseHash('#jiulianhuan')).toEqual({ kind: 'game', id: 'jiulianhuan', entry: findEntry('jiulianhuan') });
     expect(parseHash('#/luban9').kind).toBe('game');
   });
 

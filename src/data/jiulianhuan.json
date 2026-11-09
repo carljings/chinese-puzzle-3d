@@ -1,0 +1,69 @@
+{
+  "id": "jiulianhuan",
+  "name": {
+    "zh": "九连环",
+    "en": "Chinese Rings"
+  },
+  "ruleNote": "第1环随时可上下；第n环仅当第n-1环在框上、且更前面的环都已下来时可上下。",
+  "countingNote": "计步约定：每次上下一环记 1 步（单环操作）。9 环最少 341；若允许 1+2 联动手速解则为 256=2^8（本实现不采用联动手）。公式：n 奇 (2^{n+1}-1)/3，n 偶 (2^{n+1}-2)/3 ≡ ⌊2^{n+1}/3⌋。",
+  "sources": [
+    {
+      "title": "Wikipedia — Baguenaudier (Chinese rings)",
+      "url": "https://en.wikipedia.org/wiki/Baguenaudier",
+      "note": "Minimum single-ring moves a(n); topology of rings on a bar with interlocking rods."
+    },
+    {
+      "title": "中文维基 — 九连环",
+      "url": "https://zh.wikipedia.org/wiki/%E4%B9%9D%E9%80%A3%E7%92%B0",
+      "note": "五环 21、九环 341；递推与 OEIS A000975。"
+    },
+    {
+      "title": "OEIS A000975",
+      "url": "https://oeis.org/A000975",
+      "note": "a(n)=floor(2^{n+1}/3)."
+    }
+  ],
+  "variants": [
+    {
+      "id": "rings5",
+      "name": {
+        "zh": "五连环（练习）",
+        "en": "Five Rings (practice)"
+      },
+      "ringCount": 5,
+      "minMoves": 21,
+      "sources": [
+        {
+          "title": "zh.wikipedia 九连环",
+          "url": "https://zh.wikipedia.org/wiki/%E4%B9%9D%E9%80%A3%E7%92%B0",
+          "note": "五连环最少 21 步（单环计）。"
+        },
+        {
+          "title": "Baguenaudier",
+          "url": "https://en.wikipedia.org/wiki/Baguenaudier"
+        }
+      ]
+    },
+    {
+      "id": "rings9",
+      "name": {
+        "zh": "九连环",
+        "en": "Nine Rings"
+      },
+      "ringCount": 9,
+      "minMoves": 341,
+      "sources": [
+        {
+          "title": "zh.wikipedia 九连环",
+          "url": "https://zh.wikipedia.org/wiki/%E4%B9%9D%E9%80%A3%E7%92%B0",
+          "note": "九连环最少 341 步（单环计）。"
+        },
+        {
+          "title": "Baguenaudier",
+          "url": "https://en.wikipedia.org/wiki/Baguenaudier",
+          "note": "a(9)=(2^{10}-1)/3=341."
+        }
+      ]
+    }
+  ]
+}
