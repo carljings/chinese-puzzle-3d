@@ -26,6 +26,10 @@ export async function bootGame(
     const { bootHuarong } = await import('./huarong/boot');
     return bootHuarong(puzzleId, stage, ui, opts);
   }
+  if (puzzleId === 'kongmingqi' || puzzleId === 'pegsol') {
+    const { bootKongming } = await import('./kongmingqi/boot');
+    return bootKongming(puzzleId, stage, ui, opts);
+  }
   const def = loadPuzzle(puzzleId);
   document.title = `${def.name.zh} · ${def.name.en}`;
 

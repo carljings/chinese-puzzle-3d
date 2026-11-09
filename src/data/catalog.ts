@@ -64,10 +64,10 @@ export const CATALOG: CatalogEntry[] = [
     glyph: '道',
   },
   {
-    id: 'pegsol',
+    id: 'kongmingqi',
     name: { zh: '孔明棋', en: 'Peg Solitaire' },
     blurb: '跳子吃子，留下最后一枚即为通关。',
-    status: 'coming',
+    status: 'playable',
     product: 'PRODUCT-79',
     accent: '#7a5c3a',
     glyph: '棋',
