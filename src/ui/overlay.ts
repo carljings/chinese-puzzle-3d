@@ -4,9 +4,25 @@ import type { Sound } from '../audio/sound';
 
 const TIER_ZH: Record<QualityTier, string> = { low: '低', mid: '中', high: '高' };
 
-export function mountOverlay(root: HTMLElement, game: Game, q: QualityPreset, qSource: QualitySource, autoTier: QualityTier, sound: Sound): void {
+export interface OverlayOptions {
+  onBack?: () => void;
+}
+
+export function mountOverlay(
+  root: HTMLElement,
+  game: Game,
+  q: QualityPreset,
+  qSource: QualitySource,
+  autoTier: QualityTier,
+  sound: Sound,
+  opts: OverlayOptions = {},
+): void {
+  const backBtn = opts.onBack
+    ? `<button id="back" type="button" class="back">← 选关</button>`
+    : '';
   root.innerHTML = `
     <div class="bar">
+      ${backBtn}
       <div class="title">${game.def.name.zh}<span>${game.def.name.en}</span></div>
       <div class="stat">步数 Moves <b id="moves">0</b></div>
       <div class="stat">已拆 Freed <b id="freed">0/${game.def.pieces.length}</b></div>
@@ -38,6 +54,9 @@ export function mountOverlay(root: HTMLElement, game: Game, q: QualityPreset, qS
   const panel = $('settings');
   $('reset').addEventListener('click', () => game.reset());
   $('gear').addEventListener('click', () => (panel.hidden = !panel.hidden));
+  if (opts.onBack) {
+    $('back').addEventListener('click', () => opts.onBack?.());
+  }
 
   // quality: the choice is saved and applied with a reload (renderer settings are fixed at start)
   const current = qSource === 'url' ? q.tier : savedTier();
