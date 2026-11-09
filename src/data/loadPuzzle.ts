@@ -1,0 +1,24 @@
+import type { PuzzleDef } from '../core/types';
+import luban6 from './puzzles/luban6.json';
+
+/** Light runtime validation so a broken data edit fails loudly. */
+export function validatePuzzle(raw: unknown): PuzzleDef {
+  const d = raw as PuzzleDef;
+  if (!d || typeof d.id !== 'string') throw new Error('puzzle: missing id');
+  if (!Array.isArray(d.pieces) || d.pieces.length === 0) throw new Error('puzzle: no pieces');
+  const ids = new Set<string>();
+  for (const p of d.pieces) {
+    if (ids.has(p.id)) throw new Error(`puzzle: duplicate piece id ${p.id}`);
+    ids.add(p.id);
+    if (!['x', 'y', 'z'].includes(p.axis)) throw new Error(`piece ${p.id}: bad axis`);
+    if (!Array.isArray(p.voxels)) throw new Error(`piece ${p.id}: voxels missing`);
+    if (!Array.isArray(p.offset) || p.offset.length !== 3) throw new Error(`piece ${p.id}: bad offset`);
+  }
+  if (!Array.isArray(d.solution)) d.solution = [];
+  if (typeof d.unit !== 'number' || d.unit <= 0) d.unit = 1;
+  return d;
+}
+
+export function loadLuban6(): PuzzleDef {
+  return validatePuzzle(structuredClone(luban6));
+}
