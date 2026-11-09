@@ -132,3 +132,5 @@ URL 参数 `?q=low|mid|high` 或右上角 ⚙ 设置面板手动选（存在 loc
 - 双指缩放检查：`node scripts/pinch.mjs` 跑 8 种情况（第一根手指在空白处 / 木条上 × 张开 / 捏合 × 两种漂移距离），输出捏合前后镜头的方位角 / 俯仰角（应不变）和距离（应变化），木条不能动、步数不变，`allOk` 汇总。
 
 调试钩子（给自动化测试用）：`window.__game.applyMove('A', 'x', 1)`、`playSolution()`、`reset()`、`state`、`camera()`、`lastDrag`、`stats`（首帧 / 完整画面就绪时间、每根三角形数）、`soundLog`、`piecePos(id)`、`finale`、`shakes`。
+
+十二根「Altekruse / 十二柱」体素改编自 [榫卯图志 / Chinese Joinery](https://chinesejoinery.com/zh/luban-lock/twelve-piece/)（兰木），源站写明 **许可 CC BY 4.0**（详见 `LICENSES.md`）。游戏内 `#luban12` 界面底部有出处与许可证链接；拆解序列在该几何上搜索并逐步碰撞验证。
