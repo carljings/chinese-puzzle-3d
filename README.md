@@ -15,7 +15,7 @@ npm run build      # 产出 dist/（tsc 类型检查 + vite build）
 npm run preview    # 预览 dist/ http://localhost:4173
 ```
 
-玩法：按住一根木条沿轴拖动（一次走整格），被挡住会回弹；拖空白处旋转视角，滚轮 / 双指缩放。
+玩法：按住一根木条沿轴拖动（一次走整格），被挡住会回弹；拖空白处旋转视角，滚轮 / 双指缩放。双指手势只缩放不旋转：第二根手指落下时，会撤销第一根手指已经造成的转动，所有手指抬起前都不能旋转。
 只有钥匙那根（A，实心的）能先抽出来；全部拆开后出现「解开了」。「重置」会把木条和镜头一起复位。
 
 ## 架构
@@ -83,4 +83,6 @@ URL 参数 `?q=low` / `?q=high`，不写就自动：手机（UA 或粗指针）�
 - Chrome DevTools：Toggle device toolbar 选一款中端手机 → Performance 面板 CPU 选 4x slowdown → Network 选 Slow 4G 并勾 Disable cache → 打开 `?q=low&fps=1`，拖动木条和旋转视角看帧率。
 - 自动化：`npm run build && npm run preview`，另一个终端 `npm i --no-save playwright-core && CHROME=/path/to/chrome OUT=/tmp node scripts/smoke.mjs`，会输出首屏时间、拖动时的平均帧率 / p95 帧时间，并截图。
 
-调试钩子（给自动化测试用）：`window.__game.applyMove('A', 'x', 1)`、`playSolution()`、`reset()`、`state`。
+- 双指缩放检查：`node scripts/pinch.mjs` 会输出捏合前后镜头的方位角 / 俯仰角（应不变）和距离（应变化）。
+
+调试钩子（给自动化测试用）：`window.__game.applyMove('A', 'x', 1)`、`playSolution()`、`reset()`、`state`、`camera()`。

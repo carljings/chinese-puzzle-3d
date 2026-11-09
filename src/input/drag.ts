@@ -1,4 +1,4 @@
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import type { Axis, Dir } from '../core/types';
 import type { Game } from '../game';
 
@@ -19,6 +19,33 @@ export function attachDragInput(game: Game, el: HTMLElement): () => void {
   const tmpA = new Vector3();
   const tmpB = new Vector3();
   const activePointers = new Set<number>();
+  // Camera angles when the gesture's first finger landed. If a second finger
+  // joins, any rotation the first finger already caused is reverted, and rotation
+  // stays off until every finger is lifted -> two fingers only zoom.
+  const gestureStart = { azimuth: 0, polar: 0 };
+  const sph = new Spherical();
+  const off = new Vector3();
+  let multiTouch = false;
+
+  function beginMultiTouch() {
+    multiTouch = true;
+    controls.enableRotate = false;
+    // kill damping momentum from the first finger's rotate
+    const delta = (controls as unknown as { _sphericalDelta?: Spherical })._sphericalDelta;
+    if (delta) delta.set(0, 0, 0);
+    off.copy(camera.position).sub(controls.target);
+    sph.setFromVector3(off);
+    sph.theta = gestureStart.azimuth;
+    sph.phi = gestureStart.polar;
+    off.setFromSpherical(sph);
+    camera.position.copy(controls.target).add(off);
+    camera.lookAt(controls.target);
+    controls.update();
+  }
+  function endMultiTouch() {
+    multiTouch = false;
+    controls.enableRotate = true;
+  }
 
   let piece = -1;
   let pointerId = -1;
@@ -56,11 +83,17 @@ export function attachDragInput(game: Game, el: HTMLElement): () => void {
 
   const onDown = (e: PointerEvent) => {
     activePointers.add(e.pointerId);
+    if (activePointers.size === 1) {
+      gestureStart.azimuth = controls.getAzimuthalAngle();
+      gestureStart.polar = controls.getPolarAngle();
+    }
     if (activePointers.size > 1) {
-      // second finger: give the gesture to OrbitControls (pinch zoom)
+      // second finger: cancel any piece drag and give the gesture to OrbitControls as zoom only
       cancel();
+      if (!multiTouch) beginMultiTouch();
       return;
     }
+    if (multiTouch) return;
     if (game.solved) return;
     const i = pick(e.clientX, e.clientY);
     if (i < 0) return;
@@ -137,6 +170,7 @@ export function attachDragInput(game: Game, el: HTMLElement): () => void {
   const onUp = (e: PointerEvent) => {
     activePointers.delete(e.pointerId);
     if (e.pointerId === pointerId) end();
+    if (activePointers.size === 0 && multiTouch) endMultiTouch();
   };
 
   el.addEventListener('pointerdown', onDown, { capture: true });

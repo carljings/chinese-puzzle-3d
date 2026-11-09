@@ -66,6 +66,12 @@ window.__game = {
   },
   playSolution: (ms?: number) => game.playSolution(ms),
   reset: () => game.reset(),
+  /** Camera orbit angles (radians) and distance, for automated checks. */
+  camera: () => ({
+    azimuth: handles.controls.getAzimuthalAngle(),
+    polar: handles.controls.getPolarAngle(),
+    distance: handles.controls.getDistance(),
+  }),
   /** World point (grid units) -> client px, for automated pointer tests. */
   project: (x: number, y: number, z: number) => {
     const v = new Vector3(x * def.unit, y * def.unit, z * def.unit).project(handles.camera);
