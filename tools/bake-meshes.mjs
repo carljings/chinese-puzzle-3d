@@ -202,6 +202,11 @@ function main() {
   for (const lod of LODS) for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const def = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
     const outFile = path.join(outDir, `${def.id}${lod.suffix}.bin`);
+    // skip non-voxel puzzle data (e.g. Huarong Dao layouts)
+    if (!Array.isArray(def.pieces) || !def.pieces[0] || !def.pieces[0].voxels) {
+      console.log('bake: skip non-voxel', file);
+      continue;
+    }
     const hashes = def.pieces.map((p) => voxelHash(p.voxels));
     if (fs.existsSync(outFile) && !process.argv.includes('--force')) {
       try {

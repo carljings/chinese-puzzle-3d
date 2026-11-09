@@ -22,6 +22,10 @@ export async function bootGame(
   ui: HTMLElement,
   opts: { onBack: () => void },
 ): Promise<BootHandles> {
+  if (puzzleId === 'huarongdao' || puzzleId === 'huarong') {
+    const { bootHuarong } = await import('./huarong/boot');
+    return bootHuarong(puzzleId, stage, ui, opts);
+  }
   const def = loadPuzzle(puzzleId);
   document.title = `${def.name.zh} · ${def.name.en}`;
 

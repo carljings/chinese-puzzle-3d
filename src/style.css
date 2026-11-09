@@ -137,3 +137,5 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .hud-bottom .hint { font-size: 12px; }
   .hud-bottom .credit { font-size: 10px; }
 }
+
+.layout-sel { pointer-events: auto; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); max-width: 42vw; }
