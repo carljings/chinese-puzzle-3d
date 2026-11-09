@@ -2,7 +2,7 @@ import './style.css';
 import { Vector3 } from 'three';
 import { loadLuban6 } from './data/loadPuzzle';
 import { Game } from './game';
-import { attachDragInput } from './input/drag';
+import { attachDragInput, dragDebug } from './input/drag';
 import { resolveQuality } from './quality';
 import { createScene } from './render/scene';
 import { mountOverlay } from './ui/overlay';
@@ -66,6 +66,9 @@ window.__game = {
   },
   playSolution: (ms?: number) => game.playSolution(ms),
   reset: () => game.reset(),
+  get lastDrag() {
+    return { ...dragDebug };
+  },
   /** Camera orbit angles (radians) and distance, for automated checks. */
   camera: () => ({
     azimuth: handles.controls.getAzimuthalAngle(),

@@ -153,6 +153,20 @@ export class Game {
     }
   }
 
+  canStep(piece: number, axis: Axis, dir: Dir): boolean {
+    return canMove(this.state, piece, axis, dir);
+  }
+
+  /** Partial-step preview offset (cells) for one piece; piece -1 clears it. */
+  setPreview(piece: number, axis: Axis, amount: number): void {
+    this.previewPiece = piece;
+    this.previewAxis = axis;
+    this.previewAmount = amount;
+  }
+  private previewPiece = -1;
+  private previewAxis: Axis = 0;
+  private previewAmount = 0;
+
   setHighlight(piece: number | null): void {
     this.s.views.forEach((v, i) => {
       if (v.bounceT > 0) return;
@@ -180,6 +194,9 @@ export class Game {
       v.pos.lerp(v.target, k);
       if (v.pos.distanceToSquared(v.target) < 1e-6) v.pos.copy(v.target);
       this.scratch.copy(v.pos);
+      if (i === this.previewPiece && this.previewAmount !== 0) {
+        this.scratch.setComponent(this.previewAxis, this.scratch.getComponent(this.previewAxis) + this.previewAmount);
+      }
       if (v.bounceT > 0) {
         v.bounceT = Math.max(0, v.bounceT - dt);
         const t = 1 - v.bounceT / BOUNCE_TIME;
