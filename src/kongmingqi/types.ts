@@ -6,10 +6,12 @@ export type BoardDef = {
   /** english33 | french37 */
   shape: string;
   holes: Hole[];
-  /** hole id that starts empty (standard central vacancy) */
+  /** hole id that starts empty */
   startEmpty: number;
-  /** preferred victory hole id (center) */
+  /** preferred victory hole id (may equal board center or an edge finish) */
   goalCenter: number;
+  /** true when goalCenter is the geometric board center */
+  goalIsBoardCenter?: boolean;
   sources: Array<{ title: string; url: string; note?: string }>;
   /** verified single-jump solution: [fromId, toId][] */
   solution: Array<[number, number]>;
@@ -24,7 +26,6 @@ export type KongmingDef = {
 export type Move = { from: number; over: number; to: number };
 
 export type PegState = {
-  /** bit i set => hole i occupied */
   occupied: bigint;
   pegs: number;
   moveCount: number;
