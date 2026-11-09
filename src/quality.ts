@@ -26,9 +26,9 @@ export interface QualityPreset {
   dof: boolean;
   smaa: boolean;
   anisotropy: number;
-  /** Full wood detail: triplanar blend + normal/roughness maps. Off = one albedo fetch per pixel
-   *  (dominant projection), smooth baked normals, constant roughness: the fragment shader is the
-   *  main GPU cost on weak/software GPUs. */
+  /** Triplanar blend of the wood maps (smooth across bevels). Off = dominant projection only: one
+   *  albedo + one packed normal/roughness fetch per pixel. The fragment shader is the main GPU cost
+   *  on weak/software GPUs; every tier keeps colour + normal + roughness maps. */
   woodDetail: boolean;
 }
 

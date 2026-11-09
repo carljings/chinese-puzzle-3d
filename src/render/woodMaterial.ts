@@ -16,9 +16,9 @@ import type { QualityPreset } from '../quality';
 export interface WoodTextures {
   sideAlbedo: Texture;
   endAlbedo: Texture;
-  /** Packed normal (RG) + roughness (B); only loaded when the tier has `woodDetail`. */
-  sideNR: Texture | null;
-  endNR: Texture | null;
+  /** Packed normal (RG) + roughness (B). */
+  sideNR: Texture;
+  endNR: Texture;
 }
 
 /** Load the CC0 wood set for a tier (see public/tex/SOURCES.md). Resolves when all four are decoded. */
@@ -39,8 +39,8 @@ export async function loadWoodTextures(q: QualityPreset, maxAniso: number): Prom
   const [sideAlbedo, endAlbedo, sideNR, endNR] = await Promise.all([
     load(`wood_side_albedo_${side}.jpg`, true),
     load(`wood_end_albedo_${end}.jpg`, true),
-    q.woodDetail ? load(`wood_side_nr_${side}.jpg`, false) : null,
-    q.woodDetail ? load(`wood_end_nr_${end}.jpg`, false) : null,
+    load(`wood_side_nr_${side}.jpg`, false),
+    load(`wood_end_nr_${end}.jpg`, false),
   ]);
   return { sideAlbedo, sideNR, endAlbedo, endNR };
 }
@@ -135,16 +135,34 @@ const FRAG_MAP = /* glsl */ `
 }
 `;
 
-// Low tier: the dominant projection only -> one albedo fetch per pixel, no normal/roughness maps.
+// Low tier: the dominant projection only -> one albedo + one packed normal/roughness fetch per
+// pixel (no triplanar blend), albedo decoded from sRGB in the shader. Same maps, same relief.
 const FRAG_MAP_CHEAP = /* glsl */ `
 {
   vec3 q = uPerm * vObjPos * uScale + uOff;
-  vec3 a = abs(uPerm * vObjN);
+  vec3 nq = normalize(uPerm * vObjN);
+  vec3 a = abs(nq);
   vec3 alb;
-  if (a.x >= a.y && a.x >= a.z) alb = texture2D(uEndA, q.yz).rgb;
-  else alb = texture2D(uSideA, a.y >= a.z ? q.xz : vec2(q.x, q.y + 0.37)).rgb;
+  vec3 t;
+  vec3 nb = nq;
+  if (a.x >= a.y && a.x >= a.z) {          // end faces: end-grain maps
+    vec2 uv = q.yz;
+    alb = texture2D(uEndA, uv).rgb;
+    t = texture2D(uEndNR, uv).rgb;
+    vec2 d = (t.rg * 2.0 - 1.0) * uNormalScale;
+    nb += vec3(0.0, d.x, d.y);
+  } else {                                 // side faces: side grain, U along the stick
+    bool y = a.y >= a.z;
+    vec2 uv = y ? q.xz : vec2(q.x, q.y + 0.37);
+    alb = texture2D(uSideA, uv).rgb;
+    t = texture2D(uSideNR, uv).rgb;
+    vec2 d = (t.rg * 2.0 - 1.0) * uNormalScale;
+    nb += y ? vec3(d.x, 0.0, d.y) : vec3(d.x, d.y, 0.0);
+  }
   alb = alb * (alb * (alb * 0.305306 + 0.682171) + 0.012523); // sRGB -> linear (texture stored as raw sRGB)
   diffuseColor.rgb *= alb * uTint;
+  woodRough = t.b;
+  woodN = normalize(transpose(uPerm) * nb);
 }
 `;
 
@@ -153,8 +171,8 @@ const FRAG_MAP_CHEAP = /* glsl */ `
  * triplanar side/end-grain shader, packed normal+roughness maps and the baked per-vertex AO.
  */
 export function createWoodMaterial(q: QualityPreset, tex: WoodTextures, o: WoodOptions): MeshStandardMaterial {
-  const detail = q.woodDetail && !!tex.sideNR && !!tex.endNR;
-  const common = { color: 0xffffff, roughness: detail ? 1 : 0.62, metalness: 0 };
+  const detail = q.woodDetail;
+  const common = { color: 0xffffff, roughness: 1, metalness: 0 };
   const mat: MeshStandardMaterial = q.clearcoat
     ? new MeshPhysicalMaterial({ ...common, clearcoat: 0.22, clearcoatRoughness: 0.32, sheen: 0.12, sheenRoughness: 0.8, sheenColor: new Color('#ffd2a8') })
     : new MeshStandardMaterial(common);
@@ -177,12 +195,10 @@ export function createWoodMaterial(q: QualityPreset, tex: WoodTextures, o: WoodO
       .replace('#include <common>', '#include <common>\n' + VERT_DECL)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = ao; vObjPos = position; vObjN = normal;');
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_DECL);
-    f = detail
-      ? f
-          .replace('#include <map_fragment>', FRAG_MAP)
-          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * woodRough;')
-          .replace('#include <normal_fragment_maps>', 'normal = normalize(normalMatrix * woodN);')
-      : f.replace('#include <map_fragment>', FRAG_MAP_CHEAP);
+    f = f
+      .replace('#include <map_fragment>', detail ? FRAG_MAP : FRAG_MAP_CHEAP)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * woodRough;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normalMatrix * woodN);');
     s.fragmentShader = f.replace(
         '#include <aomap_fragment>',
         `reflectedLight.indirectDiffuse *= vAO;
