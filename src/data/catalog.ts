@@ -91,10 +91,10 @@ export const CATALOG: CatalogEntry[] = [
     glyph: '环',
   },
   {
-    id: 'yuanyang',
+    id: 'yuanyangkou',
     name: { zh: '鸳鸯扣', en: 'Mandarin Duck Buckle' },
     blurb: '益智铁第一件：相扣铁丝，找对动作解开。',
-    status: 'coming',
+    status: 'playable',
     product: 'PRODUCT-81',
     accent: '#6a7a8a',
     glyph: '扣',
