@@ -76,8 +76,10 @@ export async function loadBakedMeshes(def: PuzzleDef, unit: number, lod: '' | '.
   try {
     const res = await fetch(`${import.meta.env.BASE_URL}meshes/${def.id}${lod}.bin`);
     if (!res.ok) return null;
-    // decoder is loaded lazily so it is not part of the first-frame bundle
-    const [buf, mod] = await Promise.all([res.arrayBuffer(), import('three/examples/jsm/libs/meshopt_decoder.module.js')]);
+    // Decoder is loaded lazily so it is not part of the first-frame bundle. We use meshoptimizer's
+    // pure-JS reference decoder: the WASM one is blocked by a strict CSP (script-src 'self' without
+    // 'wasm-unsafe-eval', as on carljings.top), and our buffers are tiny (~25-60 KB) so JS is fast enough.
+    const [buf, mod] = await Promise.all([res.arrayBuffer(), import('meshoptimizer/meshopt_decoder_reference.js')]);
     await mod.MeshoptDecoder.ready;
     return parseBakedMeshes(buf, def, unit, mod.MeshoptDecoder as unknown as MeshDecoder);
   } catch {

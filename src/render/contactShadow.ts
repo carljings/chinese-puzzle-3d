@@ -21,7 +21,18 @@ import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShade
 export class ContactShadow {
   static readonly LAYER = 1;
   readonly group = new Group();
-  dirty = true;
+  private _dirty = true;
+  /** Seconds since something last marked the shadow dirty. */
+  private quiet = 0;
+  get dirty(): boolean {
+    return this._dirty;
+  }
+  set dirty(v: boolean) {
+    this._dirty = v;
+    if (v) this.quiet = 0;
+  }
+  /** Low tier: don't redraw while pieces are moving; redraw once when motion has settled. */
+  settleOnly = false;
   /** Off until the full look is loaded, so the first frame compiles no extra shaders. */
   enabled = false;
   private rt: WebGLRenderTarget;
@@ -81,9 +92,11 @@ export class ContactShadow {
   update(renderer: WebGLRenderer, scene: Scene, dt = 0): void {
     this.plane.visible = this.enabled;
     this.sinceUpdate += dt;
-    if (!this.dirty || !this.enabled || this.sinceUpdate < this.minInterval) return;
+    this.quiet += dt;
+    if (!this._dirty || !this.enabled || this.sinceUpdate < this.minInterval) return;
+    if (this.settleOnly && this.quiet < 0.08) return;
     this.sinceUpdate = 0;
-    this.dirty = false;
+    this._dirty = false;
     const bg = scene.background;
     const prevTarget = renderer.getRenderTarget();
     const prevAlpha = renderer.getClearAlpha();

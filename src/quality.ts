@@ -26,12 +26,16 @@ export interface QualityPreset {
   dof: boolean;
   smaa: boolean;
   anisotropy: number;
+  /** Full wood detail: triplanar blend + normal/roughness maps. Off = one albedo fetch per pixel
+   *  (dominant projection), smooth baked normals, constant roughness: the fragment shader is the
+   *  main GPU cost on weak/software GPUs. */
+  woodDetail: boolean;
 }
 
 export const PRESETS: Record<QualityTier, QualityPreset> = {
-  low: { tier: 'low', antialias: false, pixelRatioCap: 1, textureSize: 512, clearcoat: false, pmremEnv: false, shadowMapSize: 0, contactShadowRes: 128, ao: 0, bloom: false, dof: false, smaa: false, anisotropy: 1 },
-  mid: { tier: 'mid', antialias: false, pixelRatioCap: 1.5, textureSize: 1024, clearcoat: true, pmremEnv: true, shadowMapSize: 1024, contactShadowRes: 512, ao: 0.5, bloom: true, dof: false, smaa: true, anisotropy: 4 },
-  high: { tier: 'high', antialias: false, pixelRatioCap: 2, textureSize: 1024, clearcoat: true, pmremEnv: true, shadowMapSize: 2048, contactShadowRes: 512, ao: 1, bloom: true, dof: true, smaa: true, anisotropy: 8 },
+  low: { tier: 'low', antialias: false, pixelRatioCap: 1, textureSize: 512, clearcoat: false, pmremEnv: false, shadowMapSize: 0, contactShadowRes: 128, ao: 0, bloom: false, dof: false, smaa: false, anisotropy: 1, woodDetail: false },
+  mid: { tier: 'mid', antialias: false, pixelRatioCap: 1.5, textureSize: 1024, clearcoat: true, pmremEnv: true, shadowMapSize: 1024, contactShadowRes: 512, ao: 0.5, bloom: true, dof: false, smaa: true, anisotropy: 4, woodDetail: true },
+  high: { tier: 'high', antialias: false, pixelRatioCap: 2, textureSize: 1024, clearcoat: true, pmremEnv: true, shadowMapSize: 2048, contactShadowRes: 512, ao: 1, bloom: true, dof: true, smaa: true, anisotropy: 8, woodDetail: true },
 };
 
 export const TIERS: QualityTier[] = ['low', 'mid', 'high'];

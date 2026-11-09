@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest';
 import fs from 'fs';
-import { MeshoptDecoder } from 'meshoptimizer';
+import { MeshoptDecoder } from 'meshoptimizer/meshopt_decoder_reference.js';
 import { detectAutoTier, PRESETS } from '../src/quality';
 import { easeInOutCubic, easeOutCubic, peak, springStep } from '../src/anim/easing';
 import { parseBakedMeshes, voxelHash, type MeshDecoder } from '../src/render/meshes';

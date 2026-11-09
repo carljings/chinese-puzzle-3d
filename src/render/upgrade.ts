@@ -9,7 +9,7 @@ import type { QualityPreset } from '../quality';
 import { ContactShadow } from './contactShadow';
 import { FinaleFx } from './finale';
 import { GROUND_Y } from './scene';
-import { loadBakedMeshes } from './meshes';
+import { ensureAoAttribute, loadBakedMeshes } from './meshes';
 import type { PieceView, SceneStats } from './scene';
 import { createWoodMaterial, loadWoodTextures, stickTint } from './woodMaterial';
 
@@ -56,6 +56,8 @@ export async function applyUpgrade(c: UpgradeCtx): Promise<{ contact: ContactSha
       v.mesh.geometry.dispose();
       v.mesh.geometry = g;
       stats.baked[i] = true;
+    } else {
+      ensureAoAttribute(v.mesh.geometry); // fallback: flat geometry, AO = 1
     }
     stats.triangles[i] = v.mesh.geometry.index ? v.mesh.geometry.index.count / 3 : v.mesh.geometry.getAttribute('position').count / 3;
     const m = createWoodMaterial(q, tex, {
@@ -80,9 +82,10 @@ export async function applyUpgrade(c: UpgradeCtx): Promise<{ contact: ContactSha
   }
   // contact shadow + finale effects (only needed once the full look is up)
   const low = q.tier === 'low';
-  // low tier: smaller target, one blur pass, re-rendered at most ~20x/s while pieces move
-  const contact = new ContactShadow(14 * unit, 7 * unit, q.contactShadowRes, low ? 3.2 : 2.6, 0.72, low ? 1 : 2);
-  contact.minInterval = low ? 0.05 : 0;
+  // low tier: smaller target and ground plane (fewer blended pixels), one blur pass, and no redraw
+  // while pieces move: it is redrawn once when the motion settles
+  const contact = new ContactShadow((low ? 11 : 14) * unit, 7 * unit, q.contactShadowRes, low ? 2.6 : 2.6, 0.72, low ? 1 : 2);
+  contact.settleOnly = low;
   contact.group.position.y = GROUND_Y * unit;
   contact.enabled = true;
   contact.dirty = true;

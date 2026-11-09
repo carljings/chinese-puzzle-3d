@@ -16,7 +16,7 @@ const RES = 32; // samples per cell for the meshing grid
 // triangles rasterise much faster on weak / software GPUs; the bevel is kept, just coarser).
 const LODS = [
   { suffix: '', maxTris: 2400, error: 0.003 }, // hard limit 5000 per acceptance
-  { suffix: '.low', maxTris: 800, error: 0.02 },
+  { suffix: '.low', maxTris: 300, error: 0.05 },
 ];
 const h = 1 / RES;
 const ATTR_W = 0.02;

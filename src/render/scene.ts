@@ -22,7 +22,6 @@ import type { PuzzleDef } from '../core/types';
 import type { QualityPreset } from '../quality';
 import type { ContactShadow } from './contactShadow';
 import type { FinaleFx } from './finale';
-import { ensureAoAttribute } from './meshes';
 import { buildPieceGeometry } from './pieceGeometry';
 import type { PostChain } from './post';
 
@@ -131,7 +130,7 @@ export function createScene(container: HTMLElement, def: PuzzleDef, state: Puzzl
 
   const unit = def.unit;
   const views: PieceView[] = def.pieces.map((p, i) => {
-    const geom = ensureAoAttribute(buildPieceGeometry(state.pieces[i], unit, AXES[p.axis]));
+    const geom = buildPieceGeometry(state.pieces[i], unit, AXES[p.axis]);
     // flat first-frame material: no textures, compiles fast
     const material = new MeshStandardMaterial({ color: p.tone, roughness: 0.7, metalness: 0 });
     const mesh = new Mesh(geom, material);

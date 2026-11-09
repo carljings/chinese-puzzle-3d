@@ -57,8 +57,26 @@ export class Sound {
     } catch {
       return null;
     }
-    void import('./synth').then((m) => (this.synth = m));
+    void import('./synth').then((m) => {
+      this.synth = m;
+      this.prewarm();
+    });
     return this.ctx;
+  }
+
+  /** Synthesise all variants one per idle slot, so the first clack never costs a frame. */
+  private prewarm(): void {
+    const todo: [SoundKind, number][] = [];
+    for (const k of Object.keys(VARIANTS) as SoundKind[]) for (let v = 0; v < VARIANTS[k]; v++) todo.push([k, v]);
+    const idle: (cb: () => void) => void =
+      typeof requestIdleCallback === 'function' ? (cb) => requestIdleCallback(cb, { timeout: 2000 }) : (cb) => setTimeout(cb, 50);
+    const step = () => {
+      const t = todo.shift();
+      if (!t) return;
+      this.buffer(t[0], t[1]);
+      idle(step);
+    };
+    idle(step);
   }
 
   private buffer(kind: SoundKind, variant: number): AudioBuffer | null {
