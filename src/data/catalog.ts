@@ -30,8 +30,8 @@ export const CATALOG: CatalogEntry[] = [
   {
     id: 'luban9',
     name: { zh: '九根鲁班锁', en: 'Nine-Stick Luban Lock' },
-    blurb: '九根木条，拆解步数更多，仍是直线抽拉。',
-    status: 'coming',
+    blurb: '小菠萝式三长六短，直线抽拉拆解。',
+    status: 'playable',
     product: 'PRODUCT-77',
     accent: '#8b5a2b',
     glyph: '九',

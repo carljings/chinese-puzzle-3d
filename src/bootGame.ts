@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { WebGLRenderer } from 'three';
-import { loadLuban6 } from './data/loadPuzzle';
+import { loadPuzzle } from './data/loadPuzzle';
 import { Game } from './game';
 import { attachDragInput, dragDebug } from './input/drag';
 import { gpuString, resolveQuality } from './quality';
@@ -22,10 +22,7 @@ export async function bootGame(
   ui: HTMLElement,
   opts: { onBack: () => void },
 ): Promise<BootHandles> {
-  if (puzzleId !== 'luban6') {
-    throw new Error(`puzzle not implemented: ${puzzleId}`);
-  }
-  const def = loadLuban6();
+  const def = loadPuzzle(puzzleId);
   document.title = `${def.name.zh} · ${def.name.en}`;
 
   const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
