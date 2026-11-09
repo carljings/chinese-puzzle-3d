@@ -15,7 +15,7 @@ npm run build      # 产出 dist/（tsc 类型检查 + vite build）
 npm run preview    # 预览 dist/ http://localhost:4173
 ```
 
-玩法：按住一根木条沿轴拖动（一次走整格），被挡住会回弹；拖空白处旋转视角，滚轮 / 双指缩放。双指手势只缩放不旋转：第二根手指落下时，会撤销第一根手指已经造成的转动，所有手指抬起前都不能旋转。
+玩法：按住一根木条沿轴拖动（一次走整格），被挡住会回弹。手指移动按抓取点的 3D 位置换算成格数（考虑透视）：超过上一格 0.65 格才走下一格，往回拖也一样，拖动中木条会往空着的下一格轻微探出作为预览；拖空白处旋转视角，滚轮 / 双指缩放。双指手势只缩放不旋转：第二根手指落下时，会撤销第一根手指已经造成的转动，所有手指抬起前都不能旋转。
 只有钥匙那根（A，实心的）能先抽出来；全部拆开后出现「解开了」。「重置」会把木条和镜头一起复位。
 
 ## 架构
@@ -29,6 +29,7 @@ src/
     puzzles/luban6.json   六根鲁班锁数据：零件体素、木色、起始偏移、已知拆解顺序
     loadPuzzle.ts         读取 + 轻量校验
   render/          three.js：按体素合并成每根一个几何体（只出外表面）、程序化木纹贴图、灯光、OrbitControls
+  input/dragMath.ts 纯函数：手指位移 → 格数（带 0.65 迟滞）、射线到轴线的最近点
   input/drag.ts    Pointer Events（鼠标 + 触屏）：选中木条 → 选屏幕上最贴近拖动方向的世界轴 → 整格移动
   game.ts          把逻辑状态和画面连起来：平滑移动、回弹、拆下的木条飞出淡出、解开后的分解展示
   quality.ts       画质分档 high / low
@@ -83,6 +84,7 @@ URL 参数 `?q=low` / `?q=high`，不写就自动：手机（UA 或粗指针）�
 - Chrome DevTools：Toggle device toolbar 选一款中端手机 → Performance 面板 CPU 选 4x slowdown → Network 选 Slow 4G 并勾 Disable cache → 打开 `?q=low&fps=1`，拖动木条和旋转视角看帧率。
 - 自动化：`npm run build && npm run preview`，另一个终端 `npm i --no-save playwright-core && CHROME=/path/to/chrome OUT=/tmp node scripts/smoke.mjs`，会输出首屏时间、拖动时的平均帧率 / p95 帧时间，并截图。
 
-- 双指缩放检查：`node scripts/pinch.mjs` 会输出捏合前后镜头的方位角 / 俯仰角（应不变）和距离（应变化）。
+- 拖动距离检查：`node scripts/dragcheck.mjs` 用鼠标和触屏把钥匙 A 分别拖 3.0 / 1.4 / 0.6 / 0.7 格，以及拖 3 格再退回 1 格，输出实际走的格数（应为 3 / 1 / 0 / 1 / 1）。
+- 双指缩放检查：`node scripts/pinch.mjs` 会输出捏合前后镜头的方位角 / 俯仰角（应不变）和距离（应变化）；包括第一根手指先按在木条上的情况（木条不能动、步数不变）。
 
-调试钩子（给自动化测试用）：`window.__game.applyMove('A', 'x', 1)`、`playSolution()`、`reset()`、`state`、`camera()`。
+调试钩子（给自动化测试用）：`window.__game.applyMove('A', 'x', 1)`、`playSolution()`、`reset()`、`state`、`camera()`、`lastDrag`。

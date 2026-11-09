@@ -1,4 +1,5 @@
-// Multi-touch check: pinch on empty space must only zoom (azimuth/polar unchanged).
+// Multi-touch check: pinch (first finger on empty space, or on a stick) must only zoom:
+// azimuth/polar unchanged, distance changes, no piece moves.
 // Usage: npm run build && npm run preview, then: CHROME=/path/to/chrome OUT=/tmp node scripts/pinch.mjs
 import { chromium } from 'playwright-core';
 const URL = process.env.URL || 'http://localhost:4173/';
@@ -41,6 +42,34 @@ for (const variant of ['pinch-out', 'pinch-in']) {
     after: { azimuthDeg: deg(after.azimuth), polarDeg: deg(after.polar), distance: +after.distance.toFixed(3) },
     dAzimuthDeg: deg(after.azimuth - before.azimuth), dPolarDeg: deg(after.polar - before.polar),
     moves: (await page.evaluate(() => window.__game.state.moves)),
+  };
+}
+// pinch whose FIRST finger lands on a stick (key A), drifting a little before the 2nd finger lands
+for (const [variant, drift] of [['on-piece drift 4px', 4], ['on-piece drift 15px', 15]]) {
+  await page.evaluate(() => window.__game.reset()); await sleep(600);
+  const before = await cam();
+  const st0 = await page.evaluate(() => window.__game.state);
+  let f1p = await page.evaluate(() => window.__game.project(2.5, 1, -1.5));
+  let f1 = [f1p.x, f1p.y];
+  await touch('touchStart', [f1]);
+  for (let i = 0; i < 5; i++) { f1 = [f1[0] + drift / 5, f1[1]]; await touch('touchMove', [f1]); await sleep(16); }
+  let f2 = [f1[0] - 110, f1[1] + 120];
+  await touch('touchStart', [f1, f2]);
+  for (let i = 0; i < 15; i++) { f1 = [f1[0] + 3, f1[1] - 3]; f2 = [f2[0] - 3, f2[1] + 3]; await touch('touchMove', [f1, f2]); await sleep(16); }
+  await touch('touchMove', [f1]);
+  for (let i = 0; i < 4; i++) { f1 = [f1[0] + 5, f1[1]]; await touch('touchMove', [f1]); await sleep(16); }
+  await touch('touchEnd', []);
+  await sleep(1200);
+  const after = await cam();
+  const st1 = await page.evaluate(() => window.__game.state);
+  const deg = (r) => +(r * 180 / Math.PI).toFixed(3);
+  results[variant] = {
+    firstFingerOnPiece: (await page.evaluate(() => window.__game.lastDrag.piece)) === 0 ? 'A' : 'no',
+    before: { azimuthDeg: deg(before.azimuth), polarDeg: deg(before.polar), distance: +before.distance.toFixed(3) },
+    after: { azimuthDeg: deg(after.azimuth), polarDeg: deg(after.polar), distance: +after.distance.toFixed(3) },
+    dAzimuthDeg: deg(after.azimuth - before.azimuth), dPolarDeg: deg(after.polar - before.polar),
+    piecesUnchanged: JSON.stringify(st0.offsets) === JSON.stringify(st1.offsets),
+    movesBefore: st0.moves, movesAfter: st1.moves,
   };
 }
 // control: single-finger drag on empty space must still rotate
