@@ -15,7 +15,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || un
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await page.goto(URL + '?q=high&fps=1');
-  await page.waitForFunction(() => window.__game && window.__game.fps > 0, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__game && window.__game.fps > 0 && (!window.__game.stats || window.__game.stats.assetsReadyAt > 0), null, { timeout: 60000 });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: path.join(OUT, 'shot.png') });
   out.quality = await page.evaluate(() => window.__game.quality);
