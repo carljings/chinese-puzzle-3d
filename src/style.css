@@ -139,3 +139,16 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 
 .layout-sel { pointer-events: auto; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); max-width: 42vw; }
+
+/* Dark-stage chrome (iron-wire etc.). Contrast vs scene #1a1c22, WCAG AA 4.5:1:
+   title/stat #f3f0ea = 14.97:1; subtitle #c8c4bc = 9.79:1 (no opacity fade). */
+.ui-dark .bar {
+  background: linear-gradient(#1a1c22f5, #1a1c22cc 70%, #1a1c2200);
+  color: #f3f0ea;
+}
+.ui-dark .title,
+.ui-dark .stat { color: #f3f0ea; }
+.ui-dark .title span {
+  color: #c8c4bc;
+  opacity: 1;
+}
