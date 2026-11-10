@@ -120,25 +120,41 @@ function labelPlaneGeo(w: number, h: number): PlaneGeometry {
   return g;
 }
 
-function attachLabel(mesh: Mesh, text: string, w: number, h: number): void {
-  if (mesh.userData.hasLabel) return;
+function attachLabel(mesh: Mesh, text: string, w: number, h: number, opacity = 1): Mesh {
+  const existing = mesh.children.find((c) => c.name === 'label') as Mesh | undefined;
+  if (existing) {
+    const mat = existing.material as MeshStandardMaterial;
+    mat.opacity = opacity;
+    mat.transparent = opacity < 1;
+    return existing;
+  }
   const map = labelTexture(text, w, h);
   const mat = new MeshStandardMaterial({
     map,
     transparent: true,
+    opacity,
     roughness: 0.65,
     metalness: 0,
+    depthWrite: opacity >= 1,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
   const plane = new Mesh(labelPlaneGeo(w, h), mat);
+  plane.name = 'label';
   plane.rotation.x = -Math.PI / 2;
   plane.position.y = THICK / 2 + 0.006;
   plane.raycast = () => {};
   mesh.add(plane);
   mesh.userData.hasLabel = true;
+  return plane;
 }
+
+function yieldFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+const FADE_MS = 200;
 
 function cellToWorld(x: number, y: number, w: number, h: number): Vector3 {
   const cx = (x + w / 2 - BOARD_W / 2) * CELL;
@@ -163,9 +179,24 @@ export async function bootHuarong(
 ): Promise<BootHandles> {
   const t0 = performance.now();
   const timing: Record<string, number> = { bootStart: 0 };
+  const publishTimings = () => {
+    const hook = window as unknown as {
+      __bootTiming?: Record<string, number>;
+      __bootTimings?: Record<string, number>;
+    };
+    hook.__bootTiming = { ...timing };
+    hook.__bootTimings = { ...timing };
+  };
   const mark = (name: string) => {
     timing[name] = Math.round(performance.now() - t0);
+    try {
+      performance.mark(`huarong:${name}`);
+    } catch {
+      /* */
+    }
+    publishTimings();
   };
+  const fadePause = new URLSearchParams(location.search).has('fadePause');
 
   const def = raw as HuarongDef;
   document.title = `${def.name.zh} · ${def.name.en}`;
@@ -181,6 +212,34 @@ export async function bootHuarong(
   renderer.outputColorSpace = SRGBColorSpace;
   stage.appendChild(renderer.domElement);
   mark('rendererReady');
+
+  // Kick off wood decode immediately, in parallel with the first plain frame.
+  type WoodApi = {
+    tex: import('../render/woodMaterial').WoodTextures;
+    createWoodMaterial: typeof import('../render/woodMaterial').createWoodMaterial;
+    stickTint: typeof import('../render/woodMaterial').stickTint;
+  };
+  let woodApi: WoodApi | null = null;
+  let woodResolvedBeforeFirstFrame = false;
+  const woodPromise: Promise<WoodApi | null> = import('../render/woodMaterial')
+    .then((mod) =>
+      mod.loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy()).then((tex) => ({
+        tex,
+        createWoodMaterial: mod.createWoodMaterial,
+        stickTint: mod.stickTint,
+      })),
+    )
+    .then((api) => {
+      woodApi = api;
+      mark('woodDecoded');
+      return api;
+    })
+    .catch((e) => {
+      console.warn('wood textures unavailable', e);
+      mark('woodFailed');
+      return null;
+    });
+  const fontsPromise = waitFonts(400);
 
   const scene = new Scene();
   scene.background = new Color('#efe6d6');
@@ -222,9 +281,23 @@ export async function bootHuarong(
 
   const pieceGroup = new Group();
   scene.add(pieceGroup);
-  type View = { id: string; mesh: Mesh; mat: MeshStandardMaterial; w: number; h: number; name: string };
+  type View = {
+    id: string;
+    mesh: Mesh;
+    mat: MeshStandardMaterial;
+    w: number;
+    h: number;
+    name: string;
+    tone: string;
+    index: number;
+    woodMesh?: Mesh;
+    woodMat?: MeshStandardMaterial;
+    labelMesh?: Mesh;
+  };
   let views: View[] = [];
   let labelsReady = false;
+  let fullyTextured = false;
+  let fadeStart = -1;
 
   let state = createState(layout);
   const undo: ReturnType<typeof cloneState>[] = [];
@@ -251,10 +324,23 @@ export async function bootHuarong(
       mesh.userData.pieceId = p.id;
       mesh.userData.hasLabel = false;
       mesh.castShadow = false;
-      if (labelsReady) attachLabel(mesh, defP.name.zh, p.w, p.h);
       pieceGroup.add(mesh);
-      void i;
-      return { id: p.id, mesh, mat, w: p.w, h: p.h, name: defP.name.zh };
+      const view: View = {
+        id: p.id,
+        mesh,
+        mat,
+        w: p.w,
+        h: p.h,
+        name: defP.name.zh,
+        tone: defP.tone,
+        index: i,
+      };
+      if (fullyTextured && woodApi) {
+        applyWoodLayer(view, 1, true);
+      } else if (labelsReady) {
+        view.labelMesh = attachLabel(mesh, defP.name.zh, p.w, p.h, 1);
+      }
+      return view;
     });
     syncMeshes(true);
   }
@@ -277,7 +363,83 @@ export async function bootHuarong(
     /* compile is best-effort */
   }
   renderer.render(scene, camera);
+  if (woodApi) woodResolvedBeforeFirstFrame = true;
   mark('firstFrame');
+
+  function applyWoodLayer(v: View, opacity: number, commit: boolean): void {
+    if (!woodApi) return;
+    const defPTone = v.tone;
+    if (!v.woodMat) {
+      const woodMat = woodApi.createWoodMaterial(preset, woodApi.tex, {
+        longAxis: v.w >= v.h ? 0 : 2,
+        tint: woodApi.stickTint(defPTone, v.index),
+        offset: new Vector3(v.index * 0.17, v.index * 0.11, v.index * 0.07),
+      });
+      woodMat.transparent = opacity < 1;
+      woodMat.opacity = opacity;
+      woodMat.depthWrite = opacity >= 1;
+      const overlay = new Mesh(v.mesh.geometry, woodMat);
+      overlay.name = 'wood';
+      overlay.scale.setScalar(1.003);
+      overlay.raycast = () => {};
+      v.mesh.add(overlay);
+      v.woodMesh = overlay;
+      v.woodMat = woodMat;
+    } else {
+      v.woodMat.opacity = opacity;
+      v.woodMat.transparent = opacity < 1;
+      v.woodMat.depthWrite = opacity >= 1;
+    }
+    v.labelMesh = attachLabel(v.mesh, v.name, v.w, v.h, opacity);
+    if (commit) settleWood(v);
+  }
+
+  function setFade(u: number): void {
+    const e = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    for (const v of views) applyWoodLayer(v, e, false);
+  }
+
+  function settleWood(v: View): void {
+    if (!v.woodMat) return;
+    v.woodMat.transparent = false;
+    v.woodMat.opacity = 1;
+    v.woodMat.depthWrite = true;
+    v.mesh.material = v.woodMat;
+    v.mat = v.woodMat;
+    if (v.woodMesh) {
+      v.mesh.remove(v.woodMesh);
+      v.woodMesh = undefined;
+    }
+    if (v.labelMesh) {
+      const lm = v.labelMesh.material as MeshStandardMaterial;
+      lm.opacity = 1;
+      lm.transparent = true;
+      lm.depthWrite = false;
+    }
+  }
+
+  function finishTextured(skippedFade: boolean, fadeMs: number): void {
+    for (const v of views) settleWood(v);
+    fullyTextured = true;
+    labelsReady = true;
+    fadeStart = -1;
+    timing.fadeDuration = Math.round(fadeMs);
+    timing.fadeSkipped = skippedFade ? 1 : 0;
+    mark('fullyTextured');
+    try {
+      performance.mark('huarong:fullyTextured');
+    } catch {
+      /* */
+    }
+    publishTimings();
+  }
+
+  (window as unknown as { __applyFade?: (ms: number) => void; __fadeReady?: boolean }).__applyFade = (
+    ms: number,
+  ) => {
+    if (!woodApi) return;
+    setFade(Math.max(0, Math.min(FADE_MS, ms)) / FADE_MS);
+  };
 
   function mountUi() {
     const layoutOpts = def.layouts
@@ -463,6 +625,12 @@ export async function bootHuarong(
   let raf = 0;
   const frame = () => {
     if (!running) return;
+    if (fadeStart >= 0) {
+      const elapsed = performance.now() - fadeStart;
+      const u = Math.min(1, elapsed / FADE_MS);
+      setFade(u);
+      if (u >= 1) finishTextured(false, elapsed);
+    }
     controls.update();
     syncMeshes(false);
     renderer.render(scene, camera);
@@ -471,9 +639,33 @@ export async function bootHuarong(
   raf = requestAnimationFrame(frame);
 
   void (async () => {
-    await waitFonts(200);
+    const [api] = await Promise.all([woodPromise, fontsPromise]);
+    // Generate label canvases one at a time so we do not create one long task.
+    const seen = new Set<string>();
+    for (const v of views) {
+      const key = `${v.name}:${v.w}x${v.h}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      labelTexture(v.name, v.w, v.h);
+      await yieldFrame();
+    }
     labelsReady = true;
-    for (const v of views) attachLabel(v.mesh, v.name, v.w, v.h);
+    mark('labelsReady');
+    if (!api) {
+      for (const v of views) attachLabel(v.mesh, v.name, v.w, v.h, 1);
+      timing.fadeDuration = 0;
+      timing.fadeSkipped = 1;
+      mark('fullyTextured');
+      try {
+        performance.mark('huarong:fullyTextured');
+      } catch {
+        /* */
+      }
+      publishTimings();
+      return;
+    }
+    // Mount wood + labels at opacity 0 (plain base stays visible — no pop).
+    setFade(0);
     const compileAsync = (
       renderer as WebGLRenderer & {
         compileAsync?: (s: Scene, c: PerspectiveCamera) => Promise<void>;
@@ -485,12 +677,26 @@ export async function bootHuarong(
     } catch {
       /* */
     }
-    mark('labelsReady');
-    const hook = window as unknown as { __bootTiming?: Record<string, number> };
-    hook.__bootTiming = { ...timing };
+    mark('texturesMounted');
+    const skipFade = woodResolvedBeforeFirstFrame || fadePause;
+    const hook = window as unknown as { __fadeReady?: boolean };
+    hook.__fadeReady = true;
+    if (fadePause) {
+      setFade(0);
+      publishTimings();
+      return;
+    }
+    if (skipFade) {
+      setFade(1);
+      finishTextured(true, 0);
+      return;
+    }
+    timing.fadeStarted = Math.round(performance.now() - t0);
+    fadeStart = performance.now();
+    publishTimings();
   })();
 
-  (window as unknown as { __game: unknown; __bootTiming?: Record<string, number> }).__game = {
+  (window as unknown as { __game: unknown; __bootTiming?: Record<string, number>; __bootTimings?: Record<string, number> }).__game = {
     kind: 'huarong',
     def,
     layout: () => layout.id,
@@ -527,7 +733,7 @@ export async function bootHuarong(
       };
     },
   };
-  (window as unknown as { __bootTiming?: Record<string, number> }).__bootTiming = { ...timing };
+  publishTimings();
 
   return {
     dispose: () => {
