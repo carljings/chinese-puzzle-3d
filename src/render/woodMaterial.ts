@@ -24,7 +24,8 @@ export interface WoodTextures {
 type WoodSpec = { key: keyof WoodTextures; file: string; srgb: boolean };
 
 export function woodTextureSpecs(q: Pick<QualityPreset, 'textureSize'>): WoodSpec[] {
-  const side = q.textureSize === 1024 ? '1k' : '512';
+  // Low tier uses 256 side+end so decode is cheaper on SwiftShader; mid/high keep 1k/512.
+  const side = q.textureSize === 1024 ? '1k' : '256';
   const end = q.textureSize === 1024 ? '512' : '256';
   const base = `${import.meta.env.BASE_URL}tex/`;
   return [

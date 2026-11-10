@@ -19,3 +19,5 @@ No audio files are shipped. All wood sounds (`clack` ×3, `knock` ×2, `pop` ×2
 ## Environment light
 
 `RoomEnvironment` from three.js examples (MIT, part of the `three` dependency) — generated in code, no HDR file is downloaded.
+
+- wood_side_albedo_256.jpg / wood_side_nr_256.jpg: Lanczos downsample of the 512 CC0 side maps, added as a PRODUCT-78 first-screen fallback (low tier only).
