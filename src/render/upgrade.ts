@@ -12,6 +12,7 @@ import { GROUND_Y } from './scene';
 import { ensureAoAttribute, loadBakedMeshes } from './meshes';
 import type { PieceView, SceneStats } from './scene';
 import { createWoodMaterial, loadWoodTextures, stickTint } from './woodMaterial';
+import { fadeUniform } from '../bootTiming';
 
 export interface UpgradeCtx {
   renderer: WebGLRenderer;
@@ -69,6 +70,11 @@ export async function applyUpgrade(c: UpgradeCtx): Promise<{ contact: ContactSha
     m.opacity = v.material.opacity;
     m.depthWrite = v.material.depthWrite;
     m.emissive.copy(v.material.emissive);
+    const wood = m.userData.wood;
+    if (wood) {
+      wood.uFade.value = 0;
+      wood.uPlain.value.set(v.baseColor.r, v.baseColor.g, v.baseColor.b);
+    }
     v.material.dispose();
     v.material = m;
     v.mesh.material = m;
@@ -92,5 +98,11 @@ export async function applyUpgrade(c: UpgradeCtx): Promise<{ contact: ContactSha
   scene.add(contact.group);
   const fx = new FinaleFx(scene, low ? 90 : 160, !low);
   stats.assetsReadyAt = performance.now();
+  await fadeUniform((u) => {
+    for (const v of views) {
+      const wood = v.material.userData?.wood;
+      if (wood) wood.uFade.value = u;
+    }
+  });
   return { contact, fx };
 }

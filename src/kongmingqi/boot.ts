@@ -39,6 +39,7 @@ import {
 import { hintMove, validateBoard } from './solve';
 import { hudBottomHtml } from '../ui/hudBottom';
 import { fitCameraToBounds } from '../render/scene';
+import { fadeUniform, markBoot } from '../bootTiming';
 
 const CELL = 1.05;
 
@@ -64,9 +65,9 @@ export async function bootKongming(
   validateBoard(board);
   let table = buildMoveTable(board.holes);
 
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   const { preset, source, auto } = resolveQuality(gpuString(renderer.getContext()));
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, preset.pixelRatioCap));
+  renderer.setPixelRatio(1);
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   renderer.outputColorSpace = SRGBColorSpace;
   stage.appendChild(renderer.domElement);
@@ -89,11 +90,7 @@ export async function bootKongming(
   scene.add(sun);
 
   let tex: Awaited<ReturnType<typeof loadWoodTextures>> | null = null;
-  try {
-    tex = await loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy());
-  } catch (e) {
-    console.warn('wood textures unavailable', e);
-  }
+  let woodFade = 0;
 
   const boardGroup = new Group();
   scene.add(boardGroup);
@@ -199,6 +196,62 @@ export async function bootKongming(
       }
     }
     syncSelection();
+  }
+
+  function applyWoodInPlace(): void {
+    if (!tex) return;
+    const plainTray = new Color('#6b4a2e');
+    const plainPeg = new Color('#c47a3a');
+    const tray = boardGroup.children[0] as Mesh | undefined;
+    if (tray && tray.geometry) {
+      if (!tray.geometry.getAttribute('ao')) {
+        const nVert = tray.geometry.getAttribute('position').count;
+        tray.geometry.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
+      }
+      const next = createWoodMaterial(preset, tex, {
+        longAxis: 0,
+        tint: stickTint('#6b4a2e', 1),
+        offset: new Vector3(0.12, 0.21, 0.07),
+      });
+      const wood = next.userData.wood;
+      if (wood) {
+        wood.uFade.value = woodFade;
+        wood.uPlain.value.set(plainTray.r, plainTray.g, plainTray.b);
+      }
+      const prev = tray.material as MeshStandardMaterial;
+      tray.material = next;
+      prev.dispose();
+    }
+    for (const v of pegViews) {
+      if (!v.mesh.geometry.getAttribute('ao')) {
+        const nVert = v.mesh.geometry.getAttribute('position').count;
+        v.mesh.geometry.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
+      }
+      const next = createWoodMaterial(preset, tex, {
+        longAxis: 1,
+        tint: stickTint('#c47a3a', v.id),
+        offset: new Vector3(v.id * 0.13, v.id * 0.07, v.id * 0.09),
+      });
+      const wood = next.userData.wood;
+      if (wood) {
+        wood.uFade.value = woodFade;
+        wood.uPlain.value.set(plainPeg.r, plainPeg.g, plainPeg.b);
+      }
+      v.mesh.material = next;
+      v.mat.dispose();
+      v.mat = next;
+    }
+  }
+
+  function setWoodFade(u: number): void {
+    woodFade = u;
+    const tray = boardGroup.children[0] as Mesh | undefined;
+    const tw = tray && (tray.material as MeshStandardMaterial).userData?.wood;
+    if (tw) tw.uFade.value = u;
+    for (const v of pegViews) {
+      const w = v.mat.userData?.wood;
+      if (w) w.uFade.value = u;
+    }
   }
 
   function syncSelection() {
@@ -421,10 +474,43 @@ export async function bootKongming(
 
   let running = true;
   let raf = 0;
+  let firstMarked = false;
+  const raiseBacking = () => {
+    const target = Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap);
+    if (renderer.getPixelRatio() < target) {
+      renderer.setPixelRatio(target);
+      renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    }
+  };
+  async function upgradeLook(): Promise<void> {
+    try {
+      tex = await loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy());
+    } catch (e) {
+      console.warn('wood textures unavailable', e);
+      markBoot('fullyTextured');
+      return;
+    }
+    woodFade = 0;
+    applyWoodInPlace();
+    try {
+      if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera);
+      else renderer.compile(scene, camera);
+    } catch {
+      /* compile on first draw */
+    }
+    await fadeUniform((u) => setWoodFade(u));
+    markBoot('fullyTextured');
+  }
   const frame = () => {
     if (!running) return;
     controls.update();
     renderer.render(scene, camera);
+    if (!firstMarked) {
+      firstMarked = true;
+      markBoot('firstFrame');
+      raiseBacking();
+      void upgradeLook();
+    }
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);

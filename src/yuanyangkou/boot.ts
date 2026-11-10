@@ -14,10 +14,10 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
-import type { BootHandles } from '../bootGame';
+import type { BootHandles } from '../bootTypes';
+import { fadeUniform, markBoot } from '../bootTiming';
 import { applyUiTheme, clearUiTheme, hudBottomHtml } from '../ui/hudBottom';
 import { makeMetalMaterial, makeWireTube, resampleCenterline } from '../ironring';
 import { pieceLocalCenterline, pieceRadius } from './geom';
@@ -47,10 +47,11 @@ export async function bootYuanyang(
   document.title = '鸳鸯扣 · Mandarin Duck Buckle';
   applyUiTheme(ui, 'dark');
 
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   const { preset } = resolveQuality(gpuString(renderer.getContext()));
-  // pixelRatio comes from the shared quality preset (PRODUCT-76 owns caps).
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, preset.pixelRatioCap));
+  // pixelRatio comes from the shared quality preset (PRODUCT-76 owns caps). First
+  // frame stays at 1; the cap is applied after the first paint (same as Luban).
+  renderer.setPixelRatio(1);
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -88,14 +89,9 @@ export async function bootYuanyang(
   fill.position.set(-3, 2, -4);
   scene.add(fill);
 
-  // PMREM room env for crisp metal highlights (no bloom / DoF / post blur).
-  const room = new RoomEnvironment();
-  const pmrem = new PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(room, 0.04).texture;
-  scene.environment = envTex;
-  scene.environmentIntensity = 1.05;
-  room.dispose();
-  pmrem.dispose();
+  // PMREM is deferred until after the first paint so first screen is not blocked
+  // on fromScene. Intensity fades in so highlights do not pop.
+  let envTex: import('three').Texture | null = null;
 
   const root = new Group();
   scene.add(root);
@@ -260,11 +256,43 @@ export async function bootYuanyang(
   };
   window.addEventListener('resize', onResize);
 
+  let firstMarked = false;
+  const raiseBacking = () => {
+    const target = Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap);
+    if (renderer.getPixelRatio() < target) {
+      renderer.setPixelRatio(target);
+      renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    }
+  };
+  async function applyEnv(): Promise<void> {
+    const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+    const room = new RoomEnvironment();
+    const pmrem = new PMREMGenerator(renderer);
+    const tex = pmrem.fromScene(room, 0.04).texture;
+    envTex = tex;
+    scene.environment = tex;
+    scene.environmentIntensity = 0;
+    room.dispose();
+    pmrem.dispose();
+    await fadeUniform((u) => {
+      scene.environmentIntensity = 1.05 * u;
+    });
+    markBoot('fullyTextured');
+  }
   const tick = () => {
     if (disposed) return;
     if (performance.now() > hintUntil) matR.emissive.setRGB(0, 0, 0);
     controls.update();
     renderer.render(scene, camera);
+    if (!firstMarked) {
+      firstMarked = true;
+      markBoot('firstFrame');
+      raiseBacking();
+      void applyEnv().catch((e) => {
+        console.warn('env upgrade failed', e);
+        markBoot('fullyTextured');
+      });
+    }
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -279,7 +307,7 @@ export async function bootYuanyang(
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      envTex.dispose();
+      envTex?.dispose();
       renderer.dispose();
       stage.innerHTML = '';
       clearUiTheme(ui);

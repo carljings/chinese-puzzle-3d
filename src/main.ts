@@ -1,5 +1,4 @@
 import './style.css';
-import { mountPicker, unmountPicker } from './ui/picker';
 import { navigate, onRouteChange, parseHash } from './router';
 import type { BootHandles } from './bootTypes';
 
@@ -23,6 +22,7 @@ async function showPicker(): Promise<void> {
   document.title = '3D 传统益智 · 选关';
   document.body.classList.add('picker-mode');
   document.body.classList.remove('game-mode');
+  const { mountPicker } = await import('./ui/picker');
   mountPicker(pickerRoot, {
     onSelect: (entry) => {
       navigate(entry.id);
@@ -40,6 +40,7 @@ async function showGame(id: string): Promise<void> {
       boot = null;
       currentGameId = null;
     }
+    const { unmountPicker } = await import('./ui/picker');
     unmountPicker(pickerRoot);
     pickerRoot.hidden = true;
     stage.hidden = false;

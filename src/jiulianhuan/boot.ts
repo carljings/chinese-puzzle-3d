@@ -20,7 +20,8 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
-import type { BootHandles } from '../bootGame';
+import type { BootHandles } from '../bootTypes';
+import { markBoot } from '../bootTiming';
 import raw from '../data/jiulianhuan.json';
 import type { RingsDef, RingsVariant } from './types';
 import {
@@ -66,9 +67,9 @@ export async function bootJiulian(
   let variant: RingsVariant = def.variants[variantIndex];
   let n = variant.ringCount;
 
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   const { preset, source, auto } = resolveQuality(gpuString(renderer.getContext()));
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, preset.pixelRatioCap));
+  renderer.setPixelRatio(1);
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   renderer.outputColorSpace = SRGBColorSpace;
   stage.appendChild(renderer.domElement);
@@ -425,10 +426,21 @@ export async function bootJiulian(
 
   let running = true;
   let raf = 0;
+  let firstMarked = false;
   const frame = () => {
     if (!running) return;
     controls.update();
     renderer.render(scene, camera);
+    if (!firstMarked) {
+      firstMarked = true;
+      markBoot('firstFrame');
+      const target = Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap);
+      if (renderer.getPixelRatio() < target) {
+        renderer.setPixelRatio(target);
+        renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+      }
+      markBoot('fullyTextured');
+    }
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);

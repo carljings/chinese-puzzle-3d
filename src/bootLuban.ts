@@ -12,6 +12,7 @@ import { Sound } from './audio/sound';
 import type { QualityPreset, QualitySource, QualityTier } from './quality';
 
 import type { BootHandles } from './bootTypes';
+import { markBoot } from './bootTiming';
 
 export type { BootHandles };
 
@@ -42,6 +43,7 @@ export async function bootLuban(
   let last = performance.now();
   let running = true;
   let raf = 0;
+  let firstMarked = false;
 
   function frame(now: number) {
     if (!running) return;
@@ -50,6 +52,10 @@ export async function bootLuban(
     game.update(dt);
     handles.controls.update();
     handles.render(dt);
+    if (!firstMarked) {
+      firstMarked = true;
+      markBoot('firstFrame');
+    }
     frames++;
     if (now - fpsT >= 500) {
       fps = (frames * 1000) / (now - fpsT);
@@ -68,7 +74,7 @@ export async function bootLuban(
       handles.renderer.setPixelRatio(target);
       handles.renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     }
-    handles.upgrade().catch((e) => console.error('upgrade failed', e));
+    handles.upgrade().then(() => markBoot('fullyTextured')).catch((e) => console.error('upgrade failed', e));
   });
 
   installHook(game, def, handles, preset, source, auto, sound, () => fps);
