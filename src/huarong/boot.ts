@@ -366,32 +366,33 @@ export async function bootHuarong(
   if (woodApi) woodResolvedBeforeFirstFrame = true;
   mark('firstFrame');
 
-  function applyWoodLayer(v: View, opacity: number, commit: boolean): void {
+  function applyWoodLayer(v: View, fade: number, commit: boolean): void {
     if (!woodApi) return;
-    const defPTone = v.tone;
     if (!v.woodMat) {
       const woodMat = woodApi.createWoodMaterial(preset, woodApi.tex, {
         longAxis: v.w >= v.h ? 0 : 2,
-        tint: woodApi.stickTint(defPTone, v.index),
+        tint: woodApi.stickTint(v.tone, v.index),
         offset: new Vector3(v.index * 0.17, v.index * 0.11, v.index * 0.07),
       });
-      woodMat.transparent = opacity < 1;
-      woodMat.opacity = opacity;
-      woodMat.depthWrite = opacity >= 1;
-      const overlay = new Mesh(v.mesh.geometry, woodMat);
-      overlay.name = 'wood';
-      overlay.scale.setScalar(1.003);
-      overlay.raycast = () => {};
-      v.mesh.add(overlay);
-      v.woodMesh = overlay;
+      const plain = new Color(v.tone);
+      woodMat.userData.wood.uPlain.value.set(plain.r, plain.g, plain.b);
+      woodMat.userData.wood.uFade.value = fade;
+      v.mesh.material = woodMat;
+      v.mat = woodMat;
       v.woodMat = woodMat;
     } else {
-      v.woodMat.opacity = opacity;
-      v.woodMat.transparent = opacity < 1;
-      v.woodMat.depthWrite = opacity >= 1;
+      v.woodMat.userData.wood.uFade.value = fade;
     }
-    v.labelMesh = attachLabel(v.mesh, v.name, v.w, v.h, opacity);
-    if (commit) settleWood(v);
+    v.labelMesh = attachLabel(v.mesh, v.name, v.w, v.h, fade);
+    if (commit) {
+      v.woodMat.userData.wood.uFade.value = 1;
+      if (v.labelMesh) {
+        const lm = v.labelMesh.material as MeshStandardMaterial;
+        lm.opacity = 1;
+        lm.transparent = true;
+        lm.depthWrite = false;
+      }
+    }
   }
 
   function setFade(u: number): void {
@@ -399,27 +400,8 @@ export async function bootHuarong(
     for (const v of views) applyWoodLayer(v, e, false);
   }
 
-  function settleWood(v: View): void {
-    if (!v.woodMat) return;
-    v.woodMat.transparent = false;
-    v.woodMat.opacity = 1;
-    v.woodMat.depthWrite = true;
-    v.mesh.material = v.woodMat;
-    v.mat = v.woodMat;
-    if (v.woodMesh) {
-      v.mesh.remove(v.woodMesh);
-      v.woodMesh = undefined;
-    }
-    if (v.labelMesh) {
-      const lm = v.labelMesh.material as MeshStandardMaterial;
-      lm.opacity = 1;
-      lm.transparent = true;
-      lm.depthWrite = false;
-    }
-  }
-
   function finishTextured(skippedFade: boolean, fadeMs: number): void {
-    for (const v of views) settleWood(v);
+    setFade(1);
     fullyTextured = true;
     labelsReady = true;
     fadeStart = -1;
@@ -639,18 +621,21 @@ export async function bootHuarong(
   raf = requestAnimationFrame(frame);
 
   void (async () => {
-    const [api] = await Promise.all([woodPromise, fontsPromise]);
-    // Generate label canvases one at a time so we do not create one long task.
-    const seen = new Set<string>();
-    for (const v of views) {
-      const key = `${v.name}:${v.w}x${v.h}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      labelTexture(v.name, v.w, v.h);
-      await yieldFrame();
-    }
-    labelsReady = true;
-    mark('labelsReady');
+    // Label canvases start right after first paint and do not wait for wood decode.
+    const labelsPromise = (async () => {
+      await fontsPromise;
+      const seen = new Set<string>();
+      for (const v of views) {
+        const key = `${v.name}:${v.w}x${v.h}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        labelTexture(v.name, v.w, v.h);
+        await yieldFrame();
+      }
+      labelsReady = true;
+      mark('labelsReady');
+    })();
+    const [api] = await Promise.all([woodPromise, labelsPromise]);
     if (!api) {
       for (const v of views) attachLabel(v.mesh, v.name, v.w, v.h, 1);
       timing.fadeDuration = 0;
@@ -664,7 +649,7 @@ export async function bootHuarong(
       publishTimings();
       return;
     }
-    // Mount wood + labels at opacity 0 (plain base stays visible — no pop).
+    // Swap to the wood shader at uFade=0 (still looks like the plain first frame, no pop).
     setFade(0);
     const compileAsync = (
       renderer as WebGLRenderer & {
