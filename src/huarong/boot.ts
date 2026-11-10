@@ -270,30 +270,27 @@ export async function bootHuarong(
   function compileWoodProgram(
     createWoodMaterial: WoodApi['createWoodMaterial'],
   ): Promise<void> {
+    // Compile against the real scene + ao-bearing piece geometry so the program
+    // cache key matches the meshes that will fade in (a sidecar scene misses `ao`
+    // and recompiles later, which hitch-pops the fade).
     const mat = createWoodMaterial(preset, dummyWoodTextures(), {
       longAxis: 0,
       tint: new Color('#ffffff'),
       offset: new Vector3(),
     });
-    const mesh = new Mesh(new BoxGeometry(1, 1, 1), mat);
-    const s = new Scene();
-    s.add(new AmbientLight(0xfff6e8, 0.85));
-    const sun = new DirectionalLight(0xfff3e2, 1.6);
-    sun.position.set(4, 10, 6);
-    s.add(sun);
-    s.add(mesh);
-    const c = new PerspectiveCamera(42, 1, 0.1, 100);
-    c.position.set(0, 0, 3);
-    c.lookAt(0, 0, 0);
+    const mesh = new Mesh(pieceGeometry(2, 2), mat);
+    mesh.position.set(0, -1000, 0);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
     const compileAsync = (
       renderer as WebGLRenderer & {
         compileAsync?: (scene: Scene, camera: PerspectiveCamera) => Promise<void>;
       }
     ).compileAsync;
-    const done = compileAsync ? compileAsync.call(renderer, s, c) : Promise.resolve(renderer.compile(s, c));
+    const done = compileAsync ? compileAsync.call(renderer, scene, camera) : Promise.resolve(renderer.compile(scene, camera));
     return Promise.resolve(done).then(() => undefined).finally(() => {
+      scene.remove(mesh);
       mat.dispose();
-      mesh.geometry.dispose();
     });
   }
 
@@ -717,8 +714,12 @@ export async function bootHuarong(
       return;
     }
     // Swap to the wood shader at uFade=0 (still looks like the plain first frame, no pop).
-    // The wood program was precompiled in parallel with decode, so this should not hitch.
+    // The wood program was precompiled against this scene, so this should not hitch.
+    // Paint one plain-looking wood frame before starting the 200 ms clock, so a
+    // leftover compile cannot collapse the fade into a single jump.
     setFade(0);
+    await yieldFrame();
+    await yieldFrame();
     mark('texturesMounted');
     const skipFade = woodResolvedBeforeFirstFrame || fadePause;
     const hook = window as unknown as { __fadeReady?: boolean };
