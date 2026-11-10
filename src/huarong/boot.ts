@@ -20,8 +20,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
-import { loadWoodTextures, createWoodMaterial, stickTint } from '../render/woodMaterial';
-import type { BootHandles } from '../bootGame';
+import type { BootHandles } from '../bootTypes';
 import raw from '../data/huarongdao.json';
 import type { HuarongDef, HuarongLayout } from './types';
 import {
@@ -40,22 +39,105 @@ import { hudBottomHtml } from '../ui/hudBottom';
 const CELL = 1.05;
 const GAP = 0.06;
 const THICK = 0.42;
+const LABEL_FONT =
+  '700 64px "Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
 
-function labelTexture(text: string, tone: string): CanvasTexture {
+const geoCache = new Map<string, BoxGeometry>();
+const labelCache = new Map<string, CanvasTexture>();
+const labelPlaneCache = new Map<string, PlaneGeometry>();
+
+function pieceGeometry(w: number, h: number): BoxGeometry {
+  const key = `${w}x${h}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    g = new BoxGeometry(w * CELL - GAP, THICK, h * CELL - GAP);
+    const nVert = g.attributes.position.count;
+    g.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
+    geoCache.set(key, g);
+  }
+  return g;
+}
+
+/** Dark engraved characters on a light patch — readable at 390 and desktop. */
+export function labelTexture(text: string, cellsW: number, cellsH: number): CanvasTexture {
+  const name = text.slice(0, 2);
+  const key = `${name}:${cellsW}x${cellsH}`;
+  const hit = labelCache.get(key);
+  if (hit) return hit;
+  const pxPerCell = 128;
+  const width = Math.min(256, Math.max(128, Math.round(cellsW * pxPerCell)));
+  const height = Math.min(256, Math.max(128, Math.round(cellsH * pxPerCell)));
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = width;
+  c.height = height;
   const g = c.getContext('2d')!;
-  g.fillStyle = tone;
-  g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#fff8e8';
-  g.font = 'bold 92px "PingFang SC","Noto Sans SC",sans-serif';
+  g.clearRect(0, 0, width, height);
+  const pad = Math.round(Math.min(width, height) * 0.08);
+  const rw = width - pad * 2;
+  const rh = height - pad * 2;
+  const r = Math.min(rw, rh) * 0.12;
+  g.fillStyle = '#f3e6cc';
+  g.beginPath();
+  g.moveTo(pad + r, pad);
+  g.lineTo(pad + rw - r, pad);
+  g.quadraticCurveTo(pad + rw, pad, pad + rw, pad + r);
+  g.lineTo(pad + rw, pad + rh - r);
+  g.quadraticCurveTo(pad + rw, pad + rh, pad + rw - r, pad + rh);
+  g.lineTo(pad + r, pad + rh);
+  g.quadraticCurveTo(pad, pad + rh, pad, pad + rh - r);
+  g.lineTo(pad, pad + r);
+  g.quadraticCurveTo(pad, pad, pad + r, pad);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = '#8a6a4a88';
+  g.lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.02));
+  g.stroke();
+  const fontPx = Math.floor(Math.min(rw, rh) * (name.length <= 1 ? 0.72 : 0.56));
+  g.font = `700 ${fontPx}px "Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text.slice(0, 2), 128, 128);
+  g.lineJoin = 'round';
+  g.strokeStyle = '#fff6e8';
+  g.lineWidth = Math.max(3, Math.round(fontPx * 0.08));
+  g.strokeText(name, width / 2, height / 2 + 1);
+  g.fillStyle = '#2a1810';
+  g.fillText(name, width / 2, height / 2 + 1);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 2;
+  t.needsUpdate = true;
+  labelCache.set(key, t);
   return t;
+}
+
+function labelPlaneGeo(w: number, h: number): PlaneGeometry {
+  const key = `${w}x${h}`;
+  let g = labelPlaneCache.get(key);
+  if (!g) {
+    g = new PlaneGeometry((w * CELL - GAP) * 0.9, (h * CELL - GAP) * 0.9);
+    labelPlaneCache.set(key, g);
+  }
+  return g;
+}
+
+function attachLabel(mesh: Mesh, text: string, w: number, h: number): void {
+  if (mesh.userData.hasLabel) return;
+  const map = labelTexture(text, w, h);
+  const mat = new MeshStandardMaterial({
+    map,
+    transparent: true,
+    roughness: 0.65,
+    metalness: 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const plane = new Mesh(labelPlaneGeo(w, h), mat);
+  plane.rotation.x = -Math.PI / 2;
+  plane.position.y = THICK / 2 + 0.006;
+  plane.raycast = () => {};
+  mesh.add(plane);
+  mesh.userData.hasLabel = true;
 }
 
 function cellToWorld(x: number, y: number, w: number, h: number): Vector3 {
@@ -64,24 +146,41 @@ function cellToWorld(x: number, y: number, w: number, h: number): Vector3 {
   return new Vector3(cx, THICK / 2, cz);
 }
 
+function waitFonts(ms: number): Promise<void> {
+  const loaded =
+    typeof document !== 'undefined' && document.fonts
+      ? document.fonts.load(LABEL_FONT).then(() => undefined)
+      : Promise.resolve();
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, ms));
+  return Promise.race([loaded.catch(() => undefined), timeout]);
+}
+
 export async function bootHuarong(
   _puzzleId: string,
   stage: HTMLElement,
   ui: HTMLElement,
   opts: { onBack: () => void },
 ): Promise<BootHandles> {
+  const t0 = performance.now();
+  const timing: Record<string, number> = { bootStart: 0 };
+  const mark = (name: string) => {
+    timing[name] = Math.round(performance.now() - t0);
+  };
+
   const def = raw as HuarongDef;
   document.title = `${def.name.zh} · ${def.name.en}`;
   let layoutIndex = 0;
   let layout: HuarongLayout = def.layouts[layoutIndex];
   validateLayout(layout);
 
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // Match PRODUCT-76 caps and quality.antialias (false) — MSAA delays the first frame.
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   const { preset, source, auto } = resolveQuality(gpuString(renderer.getContext()));
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, preset.pixelRatioCap));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   renderer.outputColorSpace = SRGBColorSpace;
   stage.appendChild(renderer.domElement);
+  mark('rendererReady');
 
   const scene = new Scene();
   scene.background = new Color('#efe6d6');
@@ -100,34 +199,32 @@ export async function bootHuarong(
   sun.position.set(4, 10, 6);
   scene.add(sun);
 
-  // board tray
   const tray = new Mesh(
     new BoxGeometry(BOARD_W * CELL + 0.45, 0.28, BOARD_H * CELL + 0.45),
     new MeshStandardMaterial({ color: '#6b4a2e', roughness: 0.85 }),
   );
   tray.position.y = -0.16;
   scene.add(tray);
-  const floor = new Mesh(new PlaneGeometry(BOARD_W * CELL - 0.02, BOARD_H * CELL - 0.02), new MeshStandardMaterial({ color: '#c4a882', roughness: 1 }));
+  const floor = new Mesh(
+    new PlaneGeometry(BOARD_W * CELL - 0.02, BOARD_H * CELL - 0.02),
+    new MeshStandardMaterial({ color: '#c4a882', roughness: 1 }),
+  );
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.001;
   scene.add(floor);
-  // exit notch marker
-  const exit = new Mesh(new PlaneGeometry(2 * CELL - 0.1, 0.2), new MeshStandardMaterial({ color: '#a4472b', roughness: 0.7 }));
+  const exit = new Mesh(
+    new PlaneGeometry(2 * CELL - 0.1, 0.2),
+    new MeshStandardMaterial({ color: '#a4472b', roughness: 0.7 }),
+  );
   exit.rotation.x = -Math.PI / 2;
   exit.position.set(0, 0.01, (BOARD_H / 2) * CELL - 0.05);
   scene.add(exit);
 
-  let tex: Awaited<ReturnType<typeof loadWoodTextures>> | null = null;
-  try {
-    tex = await loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy());
-  } catch (e) {
-    console.warn('wood textures unavailable', e);
-  }
-
   const pieceGroup = new Group();
   scene.add(pieceGroup);
-  type View = { id: string; mesh: Mesh; mat: MeshStandardMaterial };
+  type View = { id: string; mesh: Mesh; mat: MeshStandardMaterial; w: number; h: number; name: string };
   let views: View[] = [];
+  let labelsReady = false;
 
   let state = createState(layout);
   const undo: ReturnType<typeof cloneState>[] = [];
@@ -139,39 +236,25 @@ export async function bootHuarong(
 
   function rebuildMeshes() {
     while (pieceGroup.children.length) {
-      const m = pieceGroup.children.pop() as Mesh;
-      m.geometry.dispose();
-      (m.material as MeshStandardMaterial).map?.dispose();
-      (m.material as MeshStandardMaterial).dispose();
+      pieceGroup.children.pop();
+      // shared geometries and cached label maps are kept
     }
     views = state.poses.map((p, i) => {
       const defP = layout.pieces.find((q) => q.id === p.id)!;
-      const geo = new BoxGeometry(p.w * CELL - GAP, THICK, p.h * CELL - GAP);
-      const geoAo = geo;
-      const nVert = geoAo.attributes.position.count;
-      geoAo.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
-      let mat: MeshStandardMaterial;
-      if (tex) {
-        mat = createWoodMaterial(preset, tex, {
-          longAxis: p.w >= p.h ? 0 : 2,
-          tint: stickTint(defP.tone, i),
-          offset: new Vector3(i * 0.17, i * 0.11, i * 0.07),
-        });
-        // readable Chinese label on top of wood
-        mat.map = labelTexture(defP.name.zh, defP.tone);
-        mat.needsUpdate = true;
-      } else {
-        mat = new MeshStandardMaterial({
-          color: defP.tone,
-          map: labelTexture(defP.name.zh, defP.tone),
-          roughness: 0.7,
-        });
-      }
+      const geo = pieceGeometry(p.w, p.h);
+      const mat = new MeshStandardMaterial({
+        color: defP.tone,
+        roughness: 0.72,
+        metalness: 0.02,
+      });
       const mesh = new Mesh(geo, mat);
       mesh.userData.pieceId = p.id;
+      mesh.userData.hasLabel = false;
       mesh.castShadow = false;
+      if (labelsReady) attachLabel(mesh, defP.name.zh, p.w, p.h);
       pieceGroup.add(mesh);
-      return { id: p.id, mesh, mat };
+      void i;
+      return { id: p.id, mesh, mat, w: p.w, h: p.h, name: defP.name.zh };
     });
     syncMeshes(true);
   }
@@ -186,8 +269,16 @@ export async function bootHuarong(
   }
 
   rebuildMeshes();
+  mark('meshesReady');
+  // First paint: simple shared materials, no canvas text, no custom wood shader.
+  try {
+    renderer.compile(scene, camera);
+  } catch {
+    /* compile is best-effort */
+  }
+  renderer.render(scene, camera);
+  mark('firstFrame');
 
-  // UI
   function mountUi() {
     const layoutOpts = def.layouts
       .map(
@@ -258,15 +349,13 @@ export async function bootHuarong(
     refresh();
   }
   mountUi();
+  mark('uiReady');
 
   function useHint() {
     if (hintsLeft <= 0 || solved) return;
-    // find first solution move that is currently legal from start-synced progress:
-    // walk solution; apply matching moves already done by comparing encode... simpler: find first solution move legal now
     for (const m of layout.solution) {
       const trial = cloneState(state);
       if (moveTo(trial, m.piece, m.x, m.y)) {
-        // highlight
         const v = views.find((x) => x.id === m.piece);
         if (v) {
           v.mat.emissive.setRGB(0.55, 0.32, 0.04);
@@ -279,11 +368,8 @@ export async function bootHuarong(
     }
   }
 
-  // pointer drag
   const ray = new Raycaster();
   const pointer = new Vector2();
-  const plane = new PlaneGeometry(1, 1); // unused
-  void plane;
   let dragId: string | null = null;
   let dragStart = cloneState(state);
   const ndcPlane = new Mesh(new PlaneGeometry(40, 40), new MeshStandardMaterial({ visible: false }));
@@ -324,7 +410,6 @@ export async function bootHuarong(
     if (!w) return;
     const cell = worldToCell(w);
     const pose = state.poses[pieceIndex(state, dragId)];
-    // try step toward cell along dominant axis
     const dx = Math.sign(cell.x - pose.x);
     const dy = Math.sign(cell.y - pose.y);
     if (dx && slideOne(state, dragId, dx, 0)) {
@@ -349,9 +434,7 @@ export async function bootHuarong(
     const pose = state.poses[pieceIndex(state, id)];
     const startPose = dragStart.poses[pieceIndex(dragStart, id)];
     if (pose.x !== startPose.x || pose.y !== startPose.y) {
-      // commit as one move
       const committed = cloneState(dragStart);
-      // state already at new pose but moveCount not bumped during slideOne
       state.moveCount = dragStart.moveCount + 1;
       undo.push(committed);
       if (isSolved(state)) {
@@ -387,7 +470,27 @@ export async function bootHuarong(
   };
   raf = requestAnimationFrame(frame);
 
-  (window as unknown as { __game: unknown }).__game = {
+  void (async () => {
+    await waitFonts(200);
+    labelsReady = true;
+    for (const v of views) attachLabel(v.mesh, v.name, v.w, v.h);
+    const compileAsync = (
+      renderer as WebGLRenderer & {
+        compileAsync?: (s: Scene, c: PerspectiveCamera) => Promise<void>;
+      }
+    ).compileAsync;
+    try {
+      if (compileAsync) await compileAsync.call(renderer, scene, camera);
+      else renderer.compile(scene, camera);
+    } catch {
+      /* */
+    }
+    mark('labelsReady');
+    const hook = window as unknown as { __bootTiming?: Record<string, number> };
+    hook.__bootTiming = { ...timing };
+  })();
+
+  (window as unknown as { __game: unknown; __bootTiming?: Record<string, number> }).__game = {
     kind: 'huarong',
     def,
     layout: () => layout.id,
@@ -424,6 +527,7 @@ export async function bootHuarong(
       };
     },
   };
+  (window as unknown as { __bootTiming?: Record<string, number> }).__bootTiming = { ...timing };
 
   return {
     dispose: () => {
