@@ -1,0 +1,221 @@
+import {
+  Color,
+  LinearSRGBColorSpace,
+  Matrix3,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector3,
+  type WebGLProgramParametersWithUniforms,
+} from 'three';
+import type { QualityPreset } from '../quality';
+
+export interface WoodTextures {
+  sideAlbedo: Texture;
+  endAlbedo: Texture;
+  /** Packed normal (RG) + roughness (B). */
+  sideNR: Texture;
+  endNR: Texture;
+}
+
+/** Load the CC0 wood set for a tier (see public/tex/SOURCES.md). Resolves when all four are decoded. */
+export async function loadWoodTextures(q: QualityPreset, maxAniso: number): Promise<WoodTextures> {
+  const side = q.textureSize === 1024 ? '1k' : '512';
+  const end = q.textureSize === 1024 ? '512' : '256';
+  const loader = new TextureLoader();
+  const base = `${import.meta.env.BASE_URL}tex/`;
+  // Low tier decodes sRGB in the shader (3 madds): sRGB texture formats are notably slower to
+  // sample on software rasterisers (SwiftShader) and some mobile GPUs.
+  const load = (f: string, srgb: boolean) =>
+    loader.loadAsync(base + f).then((t) => {
+      t.wrapS = t.wrapT = RepeatWrapping;
+      t.colorSpace = srgb && q.woodDetail ? SRGBColorSpace : LinearSRGBColorSpace;
+      t.anisotropy = Math.min(q.anisotropy, maxAniso);
+      return t;
+    });
+  const [sideAlbedo, endAlbedo, sideNR, endNR] = await Promise.all([
+    load(`wood_side_albedo_${side}.jpg`, true),
+    load(`wood_end_albedo_${end}.jpg`, true),
+    load(`wood_side_nr_${side}.jpg`, false),
+    load(`wood_end_nr_${end}.jpg`, false),
+  ]);
+  return { sideAlbedo, sideNR, endAlbedo, endNR };
+}
+
+/** Permutation that puts the stick's long axis first: q = P * p  ->  q.x = long, q.y/q.z = cross-section. */
+function permFor(longAxis: 0 | 1 | 2): Matrix3 {
+  const m = new Matrix3();
+  const a = longAxis, b = (longAxis + 1) % 3, c = (longAxis + 2) % 3;
+  const e = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  e[0 * 3 + a] = 1; // row-major rows
+  e[1 * 3 + b] = 1;
+  e[2 * 3 + c] = 1;
+  m.set(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8]);
+  return m;
+}
+
+export interface WoodOptions {
+  longAxis: 0 | 1 | 2;
+  /** Per-stick tint (linear RGB multiplier). */
+  tint: Color;
+  /** Per-stick texture offset (texture units) so no two sticks share the same figure. */
+  offset: Vector3;
+  /** Texture repeat per world unit. */
+  scale?: number;
+}
+
+const VERT_DECL = /* glsl */ `
+attribute float ao;
+varying float vAO;
+varying vec3 vObjPos;
+varying vec3 vObjN;
+`;
+const FRAG_DECL = /* glsl */ `
+uniform sampler2D uSideA;
+uniform sampler2D uSideNR;
+uniform sampler2D uEndA;
+uniform sampler2D uEndNR;
+uniform mat3 uPerm;
+uniform vec3 uOff;
+uniform vec3 uTint;
+uniform float uScale;
+uniform float uNormalScale;
+uniform mat3 normalMatrix;
+varying float vAO;
+varying vec3 vObjPos;
+varying vec3 vObjN;
+vec3 woodN;
+float woodRough;
+`;
+// Triplanar in the stick's own frame: the two faces parallel to the long axis use the side-grain
+// map with U along the stick (grain follows the long axis); the two end faces use the end-grain map.
+// Weights come from the smooth baked normal, so the rounded bevels blend without seams.
+const FRAG_MAP = /* glsl */ `
+{
+  vec3 q = uPerm * vObjPos * uScale + uOff;
+  vec3 nq = normalize(uPerm * vObjN);
+  vec3 w = pow(abs(nq), vec3(5.0));
+  w /= (w.x + w.y + w.z);
+  // drop negligible projections so flat faces (most pixels) fetch one albedo + one normal map only
+  w = max(w - 0.02, 0.0);
+  w /= (w.x + w.y + w.z);
+  vec3 alb = vec3(0.0);
+  vec3 nb = nq;
+  woodRough = 0.0;
+  if (w.y > 0.0) {            // faces whose normal is cross axis 1: side grain, U along the stick
+    vec2 uv = vec2(q.x, q.z);
+    vec3 t = texture2D(uSideNR, uv).rgb;
+    vec2 d = (t.rg * 2.0 - 1.0) * uNormalScale;
+    alb += texture2D(uSideA, uv).rgb * w.y;
+    woodRough += t.b * w.y;
+    nb += w.y * vec3(d.x, 0.0, d.y);
+  }
+  if (w.z > 0.0) {            // faces whose normal is cross axis 2
+    vec2 uv = vec2(q.x, q.y + 0.37);
+    vec3 t = texture2D(uSideNR, uv).rgb;
+    vec2 d = (t.rg * 2.0 - 1.0) * uNormalScale;
+    alb += texture2D(uSideA, uv).rgb * w.z;
+    woodRough += t.b * w.z;
+    nb += w.z * vec3(d.x, d.y, 0.0);
+  }
+  if (w.x > 0.0) {            // end faces: end-grain map
+    vec2 uv = vec2(q.y, q.z);
+    vec3 t = texture2D(uEndNR, uv).rgb;
+    vec2 d = (t.rg * 2.0 - 1.0) * uNormalScale;
+    alb += texture2D(uEndA, uv).rgb * w.x;
+    woodRough += t.b * w.x;
+    nb += w.x * vec3(0.0, d.x, d.y);
+  }
+  diffuseColor.rgb *= alb * uTint;
+  // UDN-style blend in the stick frame, then back to object space
+  woodN = normalize(transpose(uPerm) * nb);
+}
+`;
+
+// Low tier: the dominant projection only -> one albedo + one packed normal/roughness fetch per
+// pixel (no triplanar blend), albedo decoded from sRGB in the shader. Same maps, same relief.
+const FRAG_MAP_CHEAP = /* glsl */ `
+{
+  vec3 q = uPerm * vObjPos * uScale + uOff;
+  vec3 nq = normalize(uPerm * vObjN);
+  vec3 a = abs(nq);
+  vec3 alb;
+  vec3 t;
+  vec3 nb = nq;
+  if (a.x >= a.y && a.x >= a.z) {          // end faces: end-grain maps
+    vec2 uv = q.yz;
+    alb = texture2D(uEndA, uv).rgb;
+    t = texture2D(uEndNR, uv).rgb;
+    vec2 d = (t.rg * 2.0 - 1.0) * uNormalScale;
+    nb += vec3(0.0, d.x, d.y);
+  } else {                                 // side faces: side grain, U along the stick
+    bool y = a.y >= a.z;
+    vec2 uv = y ? q.xz : vec2(q.x, q.y + 0.37);
+    alb = texture2D(uSideA, uv).rgb;
+    t = texture2D(uSideNR, uv).rgb;
+    vec2 d = (t.rg * 2.0 - 1.0) * uNormalScale;
+    nb += y ? vec3(d.x, 0.0, d.y) : vec3(d.x, d.y, 0.0);
+  }
+  alb = alb * (alb * (alb * 0.305306 + 0.682171) + 0.012523); // sRGB -> linear (texture stored as raw sRGB)
+  diffuseColor.rgb *= alb * uTint;
+  woodRough = t.b;
+  woodN = normalize(transpose(uPerm) * nb);
+}
+`;
+
+/**
+ * Wood material: MeshStandard (low) or MeshPhysical + clearcoat (mid/high), patched with a
+ * triplanar side/end-grain shader, packed normal+roughness maps and the baked per-vertex AO.
+ */
+export function createWoodMaterial(q: QualityPreset, tex: WoodTextures, o: WoodOptions): MeshStandardMaterial {
+  const detail = q.woodDetail;
+  const common = { color: 0xffffff, roughness: 1, metalness: 0 };
+  const mat: MeshStandardMaterial = q.clearcoat
+    ? new MeshPhysicalMaterial({ ...common, clearcoat: 0.22, clearcoatRoughness: 0.32, sheen: 0.12, sheenRoughness: 0.8, sheenColor: new Color('#ffd2a8') })
+    : new MeshStandardMaterial(common);
+  mat.envMapIntensity = 0.85;
+  const uniforms = {
+    uSideA: { value: tex.sideAlbedo },
+    uSideNR: { value: tex.sideNR },
+    uEndA: { value: tex.endAlbedo },
+    uEndNR: { value: tex.endNR },
+    uPerm: { value: permFor(o.longAxis) },
+    uOff: { value: o.offset.clone() },
+    uTint: { value: new Vector3(o.tint.r, o.tint.g, o.tint.b) },
+    uScale: { value: o.scale ?? 0.2 },
+    uNormalScale: { value: 1.3 },
+  };
+  mat.userData.wood = uniforms;
+  mat.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\n' + VERT_DECL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = ao; vObjPos = position; vObjN = normal;');
+    let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_DECL);
+    f = f
+      .replace('#include <map_fragment>', detail ? FRAG_MAP : FRAG_MAP_CHEAP)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * woodRough;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normalMatrix * woodN);');
+    s.fragmentShader = f.replace(
+        '#include <aomap_fragment>',
+        `reflectedLight.indirectDiffuse *= vAO;
+         reflectedLight.indirectSpecular *= vAO;
+         reflectedLight.directDiffuse *= mix(1.0, vAO, 0.45);`,
+      );
+  };
+  mat.customProgramCacheKey = () => `wood-${q.clearcoat ? 'phys' : 'std'}-${detail ? 'full' : 'cheap'}`;
+  return mat;
+}
+
+/** Slight per-stick colour variation derived from the data file's tone (cherry, lighter/darker). */
+export function stickTint(tone: string, index: number): Color {
+  const c = new Color(tone);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  const b = Math.min(0.85, Math.max(0.42, 0.62 + 0.9 * (hsl.l - 0.5)));
+  const warm = 0.03 * Math.sin(index * 2.3);
+  return new Color().setRGB(b * (1 + warm), b * 0.8, b * (0.62 - warm), LinearSRGBColorSpace);
+}

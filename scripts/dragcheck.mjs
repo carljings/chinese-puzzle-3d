@@ -1,4 +1,6 @@
-// Drag-distance check: drag key A by an exact number of cells of measured screen distance.
+// Drag-distance check: drag key A by an exact number of cells of measured screen distance,
+// 7 distances from 0.4 to 3 cells, with mouse (desktop) and touch (phone emulation). A drag must
+// never move more steps than round-with-hysteresis allows (0.65 cell threshold, never at 0.5).
 // Usage: npm run build && npm run preview, then: CHROME=/path/to/chrome node scripts/dragcheck.mjs
 import { chromium } from 'playwright-core';
 const URL = process.env.URL || 'http://localhost:4173/';
@@ -12,7 +14,7 @@ for (const mode of ['desktop-mouse', 'mobile-touch']) {
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL + (touchMode ? '?q=low' : '?q=high'));
-  await page.waitForFunction(() => window.__game && window.__game.fps > 0, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__game && window.__game.fps > 0 && (!window.__game.stats || window.__game.stats.assetsReadyAt > 0), null, { timeout: 60000 });
   await page.waitForTimeout(600);
   const cdp = touchMode ? await ctx.newCDPSession(page) : null;
   const down = async (p) => touchMode ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 0 }] }) : (await page.mouse.move(p.x, p.y), page.mouse.down());
@@ -37,13 +39,18 @@ for (const mode of ['desktop-mouse', 'mobile-touch']) {
     const s = await page.evaluate(() => ({ st: window.__game.state, d: window.__game.lastDrag }));
     out[mode + ' ' + name] = { pieceGrabbed: s.d.piece === 0 ? 'A' : s.d.piece, axis: 'xyz'[s.d.axis], screenPx: pxLens, measuredTravelCells: +s.d.travel.toFixed(3), stepsMoved: s.st.offsets[0], moveCount: s.st.moves };
   };
-  await run('3.0 cells', [3.0]);
-  await run('1.4 cells', [1.4]);
-  await run('0.6 cells', [0.6]);
-  await run('0.7 cells', [0.7]);
+  // expected steps with 0.65 hysteresis: floor(d + 0.35)
+  for (const d of [0.4, 0.6, 0.7, 1.0, 1.4, 2.0, 3.0]) {
+    await run(`${d.toFixed(1)} cells`, [d]);
+    const r = out[`${mode} ${d.toFixed(1)} cells`];
+    r.expectedSteps = Math.floor(d + 0.35);
+    r.ok = r.stepsMoved === r.expectedSteps;
+  }
   await run('3.0 then back to 1.0', [3.0, 1.0]);
+  out[`${mode} 3.0 then back to 1.0`].ok = out[`${mode} 3.0 then back to 1.0`].stepsMoved === 1;
   out[mode + ' errors'] = errors;
   await ctx.close();
 }
 await b.close();
+out.allOk = Object.values(out).every((v) => !v || Array.isArray(v) ? (Array.isArray(v) ? v.length === 0 : true) : v.ok !== false);
 console.log(JSON.stringify(out, null, 1));
