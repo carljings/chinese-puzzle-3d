@@ -175,6 +175,11 @@ float woodRough;
 // Weights come from the smooth baked normal, so the rounded bevels blend without seams.
 const FRAG_MAP = /* glsl */ `
 {
+  if (uFade < 0.001) {
+    diffuseColor.rgb = uPlain;
+    woodRough = 0.72;
+    woodN = normalize(vObjN);
+  } else {
   vec3 q = uPerm * vObjPos * uScale + uOff;
   vec3 nq = normalize(uPerm * vObjN);
   vec3 w = pow(abs(nq), vec3(5.0));
@@ -213,6 +218,7 @@ const FRAG_MAP = /* glsl */ `
   // UDN-style blend in the stick frame, then back to object space
   woodN = normalize(mix(vObjN, transpose(uPerm) * nb, uFade));
   woodRough = mix(0.72, woodRough, uFade);
+  }
 }
 `;
 
@@ -220,6 +226,11 @@ const FRAG_MAP = /* glsl */ `
 // pixel (no triplanar blend), albedo decoded from sRGB in the shader. Same maps, same relief.
 const FRAG_MAP_CHEAP = /* glsl */ `
 {
+  if (uFade < 0.001) {
+    diffuseColor.rgb = uPlain;
+    woodRough = 0.72;
+    woodN = normalize(vObjN);
+  } else {
   vec3 q = uPerm * vObjPos * uScale + uOff;
   vec3 nq = normalize(uPerm * vObjN);
   vec3 a = abs(nq);
@@ -244,6 +255,7 @@ const FRAG_MAP_CHEAP = /* glsl */ `
   diffuseColor.rgb = mix(uPlain, diffuseColor.rgb * alb * uTint, uFade);
   woodRough = mix(0.72, t.b, uFade);
   woodN = normalize(mix(vObjN, transpose(uPerm) * nb, uFade));
+  }
 }
 `;
 

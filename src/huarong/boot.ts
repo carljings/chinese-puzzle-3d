@@ -225,6 +225,7 @@ export async function bootHuarong(
     stickTint: typeof import('../render/woodMaterial').stickTint;
   };
   let woodApi: WoodApi | null = null;
+  const pendingWoodUploads: import("three").Texture[] = [];
   let woodResolvedBeforeFirstFrame = false;
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   if (preset.textureSize === 1024) {
@@ -233,13 +234,9 @@ export async function bootHuarong(
   const woodPromise: Promise<WoodApi | null> = woodModPromise
     .then((mod) =>
       mod.loadWoodTextures(preset, maxAniso, {
-        onTexture: (tex) => {
-          try {
-            renderer.initTexture(tex);
-          } catch {
-            /* upload is best-effort; first wood frame will upload if this fails */
-          }
-        },
+        // Defer GPU upload until the wood program has compiled so initTexture
+        // does not contend with compileAsync on the single GL thread.
+        onTexture: (tex) => pendingWoodUploads.push(tex),
       }).then((tex) => ({
         tex,
         createWoodMaterial: mod.createWoodMaterial,
@@ -700,6 +697,15 @@ export async function bootHuarong(
       mark('labelsReady');
     })();
     const [api] = await Promise.all([woodPromise, labelsPromise, woodShaderPromise]);
+    for (const tex of pendingWoodUploads) {
+      try {
+        renderer.initTexture(tex);
+      } catch {
+        /* first wood frame will upload if this fails */
+      }
+    }
+    pendingWoodUploads.length = 0;
+    mark('woodUploaded');
     if (!api) {
       for (const v of views) attachLabel(v.mesh, v.name, v.w, v.h, 1);
       timing.fadeDuration = 0;
@@ -718,7 +724,6 @@ export async function bootHuarong(
     // Paint one plain-looking wood frame before starting the 200 ms clock, so a
     // leftover compile cannot collapse the fade into a single jump.
     setFade(0);
-    await yieldFrame();
     await yieldFrame();
     mark('texturesMounted');
     const skipFade = woodResolvedBeforeFirstFrame || fadePause;
