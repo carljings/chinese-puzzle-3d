@@ -34,6 +34,10 @@ export async function bootGame(
     const { bootJiulian } = await import('./jiulianhuan/boot');
     return bootJiulian(puzzleId, stage, ui, opts);
   }
+  if (puzzleId === 'yuanyangkou' || puzzleId === 'yuanyang') {
+    const { bootYuanyang } = await import('./yuanyangkou/boot');
+    return bootYuanyang(puzzleId, stage, ui, opts);
+  }
   const def = loadPuzzle(puzzleId);
   document.title = `${def.name.zh} · ${def.name.en}`;
 

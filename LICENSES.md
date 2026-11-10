@@ -44,6 +44,18 @@ half-slide. Attribution is also shown in the `#luban12` game UI.
 
 Licence deed: https://creativecommons.org/licenses/by/4.0/
 
+
+## 鸳鸯扣 photo-traced geometry (PRODUCT-81 / `#yuanyangkou`)
+
+Wire silhouette control points were **traced from photographs** published on
+[不正常魔術方塊 — 鴛鴦扣](https://abnormalcube.blogspot.com/2021/12/puzzle-and-perplex-mandarin-duck.html)
+(cite / link only; photo assets are not redistributed). Retail class sizing
+(~2 mm wire, ~4–6 cm piece) is documented as **ESTIMATE** in
+`src/yuanyangkou/geom.ts`. Solution sequence cited from Douyin tutorial
+https://www.douyin.com/shipin/7629890241386383375 (transcript).
+
+Reusable iron-wire helpers live in `src/ironring/` (see `src/ironring/API.md`).
+
 ## Wood textures
 
 See `public/tex/SOURCES.md` (Poly Haven Cherry Veneer, CC0).

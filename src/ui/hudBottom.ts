@@ -52,3 +52,17 @@ export function hudBottomHtml(parts: HudBottomParts): string {
       ${credit}
     </div>`;
 }
+
+export type UiTheme = 'paper' | 'dark';
+
+/** Mark the overlay root (and body) for dark-stage chrome: light title/subtitle. */
+export function applyUiTheme(root: HTMLElement, theme: UiTheme): void {
+  const dark = theme === 'dark';
+  root.classList.toggle('ui-dark', dark);
+  document.body.classList.toggle('ui-dark', dark);
+}
+
+export function clearUiTheme(root: HTMLElement): void {
+  root.classList.remove('ui-dark');
+  document.body.classList.remove('ui-dark');
+}
