@@ -21,6 +21,10 @@ describe('first render does not await texture / baked mesh / env work', () => {
     expect(src.slice(0, mark)).not.toMatch(/await\s+woodPromise/);
     expect(src.slice(0, mark)).not.toMatch(/await\s+loadWoodTextures/);
     expect(src.indexOf('await Promise.all([woodPromise')).toBeGreaterThan(mark);
+    expect(src.slice(0, mark)).not.toMatch(/await\s+atlasPromise/);
+    expect(src.slice(0, mark)).not.toMatch(/await\s+loadLabelAtlasTexture/);
+    expect(src).toMatch(/loadLabelAtlasTexture/);
+    expect(src.indexOf('compileWoodProgram')).toBeGreaterThan(mark);
     // Plain frame must crossfade to wood (debug ?fadePause=1 is the only skip).
     expect(src).not.toMatch(/woodResolvedBeforeFirstFrame\s*\|\|/);
   });

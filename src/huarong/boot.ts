@@ -14,6 +14,7 @@ import {
   WebGLRenderer,
   AmbientLight,
   DirectionalLight,
+  DataTexture,
   SRGBColorSpace,
   Float32BufferAttribute,
 } from 'three';
@@ -35,6 +36,15 @@ import {
 } from './core';
 import { validateLayout } from './solve';
 import { hudBottomHtml } from '../ui/hudBottom';
+import {
+  atlasLabelTexture,
+  canvasLabelSize,
+  drawHuarongLabel,
+  loadLabelAtlasTexture,
+} from './labelAtlas';
+
+// Start the wood chunk as soon as this module evaluates (bootGame also prefetches JPGs).
+const woodModPromise = import('../render/woodMaterial');
 
 const CELL = 1.05;
 const GAP = 0.06;
@@ -45,6 +55,7 @@ const LABEL_FONT =
 const geoCache = new Map<string, BoxGeometry>();
 const labelCache = new Map<string, CanvasTexture>();
 const labelPlaneCache = new Map<string, PlaneGeometry>();
+let labelAtlasTex: import('three').Texture | null = null;
 
 function pieceGeometry(w: number, h: number): BoxGeometry {
   const key = `${w}x${h}`;
@@ -64,44 +75,11 @@ export function labelTexture(text: string, cellsW: number, cellsH: number): Canv
   const key = `${name}:${cellsW}x${cellsH}`;
   const hit = labelCache.get(key);
   if (hit) return hit;
-  const pxPerCell = 128;
-  const width = Math.min(256, Math.max(128, Math.round(cellsW * pxPerCell)));
-  const height = Math.min(256, Math.max(128, Math.round(cellsH * pxPerCell)));
+  const { width, height } = canvasLabelSize(cellsW, cellsH);
   const c = document.createElement('canvas');
   c.width = width;
   c.height = height;
-  const g = c.getContext('2d')!;
-  g.clearRect(0, 0, width, height);
-  const pad = Math.round(Math.min(width, height) * 0.08);
-  const rw = width - pad * 2;
-  const rh = height - pad * 2;
-  const r = Math.min(rw, rh) * 0.12;
-  g.fillStyle = '#f3e6cc';
-  g.beginPath();
-  g.moveTo(pad + r, pad);
-  g.lineTo(pad + rw - r, pad);
-  g.quadraticCurveTo(pad + rw, pad, pad + rw, pad + r);
-  g.lineTo(pad + rw, pad + rh - r);
-  g.quadraticCurveTo(pad + rw, pad + rh, pad + rw - r, pad + rh);
-  g.lineTo(pad + r, pad + rh);
-  g.quadraticCurveTo(pad, pad + rh, pad, pad + rh - r);
-  g.lineTo(pad, pad + r);
-  g.quadraticCurveTo(pad, pad, pad + r, pad);
-  g.closePath();
-  g.fill();
-  g.strokeStyle = '#8a6a4a88';
-  g.lineWidth = Math.max(2, Math.round(Math.min(width, height) * 0.02));
-  g.stroke();
-  const fontPx = Math.floor(Math.min(rw, rh) * (name.length <= 1 ? 0.72 : 0.56));
-  g.font = `700 ${fontPx}px "Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  g.strokeStyle = '#fff6e8';
-  g.lineWidth = Math.max(3, Math.round(fontPx * 0.08));
-  g.strokeText(name, width / 2, height / 2 + 1);
-  g.fillStyle = '#2a1810';
-  g.fillText(name, width / 2, height / 2 + 1);
+  drawHuarongLabel(c.getContext('2d')!, name, width, height);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 2;
@@ -128,7 +106,7 @@ function attachLabel(mesh: Mesh, text: string, w: number, h: number, opacity = 1
     mat.transparent = opacity < 1;
     return existing;
   }
-  const map = labelTexture(text, w, h);
+  const map = labelAtlasTex ? atlasLabelTexture(labelAtlasTex, text, w, h) : labelTexture(text, w, h);
   const mat = new MeshStandardMaterial({
     map,
     transparent: true,
@@ -222,9 +200,18 @@ export async function bootHuarong(
     stickTint: typeof import('../render/woodMaterial').stickTint;
   };
   let woodApi: WoodApi | null = null;
-  const woodPromise: Promise<WoodApi | null> = import('../render/woodMaterial')
+  const pendingWoodUploads: import('three').Texture[] = [];
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  if (preset.textureSize === 1024) {
+    void woodModPromise.then((m) => m.prefetchWoodBlobs(1024));
+  }
+  const woodPromise: Promise<WoodApi | null> = woodModPromise
     .then((mod) =>
-      mod.loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy()).then((tex) => ({
+      mod.loadWoodTextures(preset, maxAniso, {
+        // Defer GPU upload until the wood program has compiled so initTexture
+        // does not contend with compileAsync on the single GL thread.
+        onTexture: (tex) => pendingWoodUploads.push(tex),
+      }).then((tex) => ({
         tex,
         createWoodMaterial: mod.createWoodMaterial,
         stickTint: mod.stickTint,
@@ -240,7 +227,18 @@ export async function bootHuarong(
       mark('woodFailed');
       return null;
     });
-  const fontsPromise = waitFonts(400);
+  // Kick atlas decode immediately (preload link + fetch may already be in flight).
+  const atlasPromise = loadLabelAtlasTexture()
+    .then((tex) => {
+      labelAtlasTex = tex;
+      mark('labelAtlasDecoded');
+      return tex;
+    })
+    .catch((e) => {
+      console.warn('label atlas unavailable', e);
+      mark('labelAtlasFailed');
+      return null;
+    });
 
   const scene = new Scene();
   scene.background = new Color('#efe6d6');
@@ -365,6 +363,77 @@ export async function bootHuarong(
   }
   renderer.render(scene, camera);
   mark('firstFrame');
+
+  function dummyWoodTextures(): import('../render/woodMaterial').WoodTextures {
+    const mk = () => {
+      const d = new DataTexture(new Uint8Array([180, 140, 100, 255]), 1, 1);
+      d.needsUpdate = true;
+      return d;
+    };
+    return { sideAlbedo: mk(), endAlbedo: mk(), sideNR: mk(), endNR: mk() };
+  }
+
+  function compileWoodProgram(
+    createWoodMaterial: WoodApi['createWoodMaterial'],
+  ): Promise<void> {
+    // Compile against the real scene + ao-bearing piece geometry so the program
+    // cache key matches the meshes that will fade in (a sidecar scene misses `ao`
+    // and recompiles later, which hitch-pops the fade).
+    const mat = createWoodMaterial(preset, dummyWoodTextures(), {
+      longAxis: 0,
+      tint: new Color('#ffffff'),
+      offset: new Vector3(),
+    });
+    mat.userData.wood.uFade.value = 0;
+    const mesh = new Mesh(pieceGeometry(2, 2), mat);
+    // Also compile the standard+map label program so attaching labels at fade
+    // start does not hitch (texture contents do not change the program key).
+    const dummyMap = new DataTexture(new Uint8Array([243, 230, 204, 255]), 1, 1);
+    dummyMap.needsUpdate = true;
+    dummyMap.colorSpace = SRGBColorSpace;
+    const labelMat = new MeshStandardMaterial({
+      map: dummyMap,
+      transparent: true,
+      opacity: 0,
+      roughness: 0.65,
+      metalness: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    mesh.add(new Mesh(labelPlaneGeo(2, 2), labelMat));
+    mesh.position.set(0, -1000, 0);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    const compileAsync = (
+      renderer as WebGLRenderer & {
+        compileAsync?: (s: Scene, c: PerspectiveCamera) => Promise<void>;
+      }
+    ).compileAsync;
+    const done = compileAsync
+      ? compileAsync.call(renderer, scene, camera)
+      : Promise.resolve(renderer.compile(scene, camera));
+    return Promise.resolve(done)
+      .then(() => undefined)
+      .finally(() => {
+        scene.remove(mesh);
+        mat.dispose();
+        labelMat.dispose();
+        dummyMap.dispose();
+      });
+  }
+
+  // Compile the wood program now (KHR_parallel_shader_compile when available), overlapping texture decode.
+  const woodShaderPromise = woodModPromise
+    .then((mod) => compileWoodProgram(mod.createWoodMaterial))
+    .then(() => {
+      mark('woodShaderCompiled');
+    })
+    .catch((e) => {
+      console.warn('wood shader precompile failed', e);
+      mark('woodShaderFailed');
+    });
 
   function applyWoodLayer(v: View, fade: number, commit: boolean): void {
     if (!woodApi) return;
@@ -623,19 +692,31 @@ export async function bootHuarong(
   void (async () => {
     // Label canvases start right after first paint and do not wait for wood decode.
     const labelsPromise = (async () => {
-      await fontsPromise;
-      const seen = new Set<string>();
-      for (const v of views) {
-        const key = `${v.name}:${v.w}x${v.h}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        labelTexture(v.name, v.w, v.h);
-        await yieldFrame();
+      const atlas = await atlasPromise;
+      if (!atlas) {
+        // Fallback: draw labels on a canvas (no per-glyph yield; fonts optional).
+        await waitFonts(200);
+        const seen = new Set<string>();
+        for (const v of views) {
+          const key = `${v.name}:${v.w}x${v.h}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          labelTexture(v.name, v.w, v.h);
+        }
       }
       labelsReady = true;
       mark('labelsReady');
     })();
-    const [api] = await Promise.all([woodPromise, labelsPromise]);
+    const [api] = await Promise.all([woodPromise, labelsPromise, woodShaderPromise]);
+    for (const tex of pendingWoodUploads) {
+      try {
+        renderer.initTexture(tex);
+      } catch {
+        /* first wood frame will upload if this fails */
+      }
+    }
+    pendingWoodUploads.length = 0;
+    mark('woodUploaded');
     if (!api) {
       for (const v of views) attachLabel(v.mesh, v.name, v.w, v.h, 1);
       timing.fadeDuration = 0;
@@ -650,18 +731,11 @@ export async function bootHuarong(
       return;
     }
     // Swap to the wood shader at uFade=0 (still looks like the plain first frame, no pop).
+    // The wood program was precompiled against this scene, so this should not hitch.
+    // Paint one plain-looking wood frame before starting the 200 ms clock, so a
+    // leftover compile cannot collapse the fade into a single jump.
     setFade(0);
-    const compileAsync = (
-      renderer as WebGLRenderer & {
-        compileAsync?: (s: Scene, c: PerspectiveCamera) => Promise<void>;
-      }
-    ).compileAsync;
-    try {
-      if (compileAsync) await compileAsync.call(renderer, scene, camera);
-      else renderer.compile(scene, camera);
-    } catch {
-      /* */
-    }
+    await yieldFrame();
     mark('texturesMounted');
     const hook = window as unknown as { __fadeReady?: boolean };
     hook.__fadeReady = true;
