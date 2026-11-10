@@ -30,6 +30,10 @@ export async function bootGame(
     const { bootKongming } = await import('./kongmingqi/boot');
     return bootKongming(puzzleId, stage, ui, opts);
   }
+  if (puzzleId === 'jiulianhuan' || puzzleId === 'rings') {
+    const { bootJiulian } = await import('./jiulianhuan/boot');
+    return bootJiulian(puzzleId, stage, ui, opts);
+  }
   const def = loadPuzzle(puzzleId);
   document.title = `${def.name.zh} · ${def.name.en}`;
 

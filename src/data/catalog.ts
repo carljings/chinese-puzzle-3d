@@ -82,10 +82,10 @@ export const CATALOG: CatalogEntry[] = [
     glyph: '巧',
   },
   {
-    id: 'rings',
+    id: 'jiulianhuan',
     name: { zh: '九连环', en: 'Nine Linked Rings' },
     blurb: '经典九连环，按规则套入套出。',
-    status: 'coming',
+    status: 'playable',
     product: 'PRODUCT-80',
     accent: '#5a6a7a',
     glyph: '环',
