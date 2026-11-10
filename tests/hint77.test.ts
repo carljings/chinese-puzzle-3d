@@ -31,6 +31,7 @@ function stubHandles(n: number) {
     stats: {},
     render: () => {},
     upgrade: async () => {},
+    fitView: () => {},
     dispose: () => {},
     renderer: {},
     scene: {},

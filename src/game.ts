@@ -10,7 +10,7 @@ import {
 } from './core/puzzle';
 import type { Axis, Dir, PuzzleDef } from './core/types';
 import type { Sound } from './audio/sound';
-import { DEFAULT_TARGET, fitCameraToAspect, type PieceView, type SceneHandles } from './render/scene';
+import { DEFAULT_CAMERA, DEFAULT_TARGET, type PieceView, type SceneHandles } from './render/scene';
 import { easeInOutCubic, easeOutCubic, springStep } from './anim/easing';
 
 export type StepOutcome = 'moved' | 'blocked' | 'removed';
@@ -264,9 +264,9 @@ export class Game {
       v.group.rotation.set(0, 0, 0);
     });
     const { camera, controls } = this.s;
-    fitCameraToAspect(camera);
+    camera.position.copy(DEFAULT_CAMERA);
     controls.target.copy(DEFAULT_TARGET);
-    controls.update();
+    this.s.fitView();
     if (this.s.contact) this.s.contact.dirty = true;
     this.emit();
   }

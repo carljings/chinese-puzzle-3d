@@ -1,5 +1,6 @@
 import {
   ACESFilmicToneMapping,
+  Box3,
   Color,
   DirectionalLight,
   Group,
@@ -12,6 +13,7 @@ import {
   PlaneGeometry,
   Scene,
   ShadowMaterial,
+  Sphere,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
@@ -74,6 +76,8 @@ export interface SceneHandles {
   render(dt: number): void;
   /** Load baked meshes, wood textures, environment and (mid/high) the post chain. */
   upgrade(): Promise<void>;
+  /** Refit camera so the assembled model is fully visible (HUD-aware, portrait + landscape). */
+  fitView(): void;
   dispose(): void;
 }
 
@@ -96,7 +100,6 @@ export function createScene(container: HTMLElement, def: PuzzleDef, state: Puzzl
 
   const camera = new PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 200);
   camera.position.copy(DEFAULT_CAMERA);
-  fitCameraToAspect(camera);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(DEFAULT_TARGET);
@@ -160,13 +163,28 @@ export function createScene(container: HTMLElement, def: PuzzleDef, state: Puzzl
   const shake = { t: 0, dur: 0.3, amp: 0 };
   const shakeOff = new Vector3();
 
+  const homeBox = new Box3();
+  const fitView = (): void => {
+    const w = Math.max(1, container.clientWidth);
+    const h = Math.max(1, container.clientHeight);
+    camera.aspect = w / h;
+    scene.updateMatrixWorld(true);
+    if (homeBox.isEmpty()) {
+      for (const v of views) homeBox.expandByObject(v.group);
+    }
+    const dir = camera.position.clone().sub(controls.target);
+    fitCameraToBounds(camera, controls, homeBox, dir);
+  };
+
   const onResize = () => {
     renderer!.setSize(container.clientWidth, container.clientHeight);
-    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.aspect = container.clientWidth / Math.max(container.clientHeight, 1);
     camera.updateProjectionMatrix();
     post?.setSize(container.clientWidth, container.clientHeight);
+    fitView();
   };
   window.addEventListener('resize', onResize);
+  fitView();
 
   async function upgrade(): Promise<void> {
     // everything needed only for the full look lives in a lazy chunk, keeping the first frame light
@@ -195,6 +213,7 @@ export function createScene(container: HTMLElement, def: PuzzleDef, state: Puzzl
     stats,
     shake,
     upgrade,
+    fitView,
     render(dt: number) {
       const r = renderer!;
       const { contact, fx } = handles;
@@ -222,7 +241,49 @@ export function createScene(container: HTMLElement, def: PuzzleDef, state: Puzzl
   return handles;
 }
 
-/** On narrow (portrait) screens, back the camera off so the whole lock fits. */
+/**
+ * Distance that places `box` fully inside the camera frustum, leaving
+ * vertical room for the top bar and bottom HUD (portrait and landscape).
+ */
+export function distanceToFitBox(camera: PerspectiveCamera, box: Box3): number {
+  const sphere = new Sphere();
+  box.getBoundingSphere(sphere);
+  const padding = 1.14;
+  const radius = Math.max(sphere.radius, 0.05) * padding;
+  const aspect = Math.max(camera.aspect || 1, 0.05);
+  const vFov = (camera.fov * Math.PI) / 180;
+  const usableY = Math.max(0.45, 1 - 0.16 - 0.22);
+  const vFovUse = 2 * Math.atan(Math.tan(vFov / 2) * usableY);
+  const hFovUse = 2 * Math.atan(Math.tan(vFov / 2) * aspect * 0.9);
+  const half = Math.min(vFovUse, hFovUse) / 2;
+  return radius / Math.sin(half);
+}
+
+/** Fit camera + orbit target so the assembled model is fully visible. */
+export function fitCameraToBounds(
+  camera: PerspectiveCamera,
+  controls: OrbitControls,
+  box: Box3,
+  direction?: Vector3,
+): void {
+  const sphere = new Sphere();
+  box.getBoundingSphere(sphere);
+  const radius = Math.max(sphere.radius, 0.05) * 1.14;
+  const dist = distanceToFitBox(camera, box);
+  const dir = (direction ?? camera.position.clone().sub(controls.target)).clone();
+  if (dir.lengthSq() < 1e-8) dir.copy(DEFAULT_CAMERA).sub(DEFAULT_TARGET);
+  dir.normalize();
+  controls.target.copy(sphere.center);
+  camera.position.copy(sphere.center).addScaledVector(dir, dist);
+  camera.near = Math.max(0.05, dist - radius * 3);
+  camera.far = dist + radius * 6;
+  camera.updateProjectionMatrix();
+  controls.minDistance = Math.max(0.5, radius * 0.55);
+  controls.maxDistance = Math.max(controls.minDistance + 1, dist * 3);
+  controls.update();
+}
+
+/** Fallback aspect scaler when no bounding box is available. Prefer fitCameraToBounds. */
 export function fitCameraToAspect(camera: PerspectiveCamera): void {
   const aspect = camera.aspect || 1;
   const k = aspect < 1 ? 1 / Math.max(aspect, 0.45) ** 0.85 : 1;
