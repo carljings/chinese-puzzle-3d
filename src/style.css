@@ -2,19 +2,23 @@
   --ink: #3a2a1a;
   --paper: #efe6d6;
   --accent: #a4472b;
+  --card: #fffaf0;
+  --line: #8a6a4a;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; overflow: hidden; overscroll-behavior: none; }
 #stage { position: fixed; inset: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
+#picker-root { position: fixed; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
 .bar { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 14px; align-items: center; padding: 10px 14px; background: linear-gradient(#f6efe2ee, #f6efe200); flex-wrap: wrap; }
 .title { font-weight: 700; font-size: 18px; margin-right: auto; }
 .title span { font-weight: 400; font-size: 12px; margin-left: 8px; opacity: .6; }
 .stat { font-size: 14px; }
 .stat b { font-variant-numeric: tabular-nums; font-size: 16px; margin-left: 4px; }
-button { pointer-events: auto; font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; border: 1px solid #8a6a4a; background: #fffaf0; color: var(--ink); cursor: pointer; }
+button { pointer-events: auto; font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
 button:active { transform: translateY(1px); }
+button.back { font-weight: 600; }
 .hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .75; transition: opacity .6s; }
 .hint.faded { opacity: 0; }
 .banner { position: absolute; top: 17%; left: 50%; transform: translate(-50%, -50%); text-align: center; padding: 18px 36px; border-radius: 14px; background: #fffaf0e8; border: 2px solid var(--accent); box-shadow: 0 10px 40px #0003; animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
@@ -34,4 +38,32 @@ button:active { transform: translateY(1px); }
 .seg button:last-child { border-radius: 0 8px 8px 0; }
 .seg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .fps { position: absolute; left: 12px; bottom: 12px; font: 12px monospace; opacity: .7; }
-@media (max-width: 600px) { .hint { bottom: 40px; font-size: 12px; } .title span { display: none; } }
+
+/* ---- picker (PRODUCT-82) ---- */
+body.picker-mode { overflow: auto; }
+.picker { max-width: 920px; margin: 0 auto; padding: 20px 16px 40px; }
+.picker-head h1 { margin: 8px 0 4px; font-size: 26px; letter-spacing: 1px; }
+.picker-head .sub { margin: 0 0 18px; opacity: .7; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 720px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.card { display: flex; flex-direction: column; align-items: stretch; text-align: left; padding: 0; overflow: hidden; border-radius: 14px; border: 1px solid #8a6a4a44; background: var(--card); box-shadow: 0 4px 16px #0001; transition: transform .12s ease, box-shadow .12s ease; }
+.card:not(.disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 22px #0002; }
+.card.disabled { opacity: .72; cursor: not-allowed; filter: grayscale(.15); }
+.card .thumb { height: 88px; display: flex; align-items: center; justify-content: center; }
+.card .glyph { font-size: 34px; font-weight: 800; color: #fffaf0; text-shadow: 0 2px 8px #0005; letter-spacing: 2px; }
+.card .meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.card .name { font-weight: 700; font-size: 16px; }
+.card .name .en { display: block; font-weight: 400; font-size: 11px; opacity: .55; margin-top: 2px; }
+.card .blurb { font-size: 12px; line-height: 1.45; opacity: .8; flex: 1; }
+.badge { align-self: flex-start; margin-top: 6px; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid #8a6a4a55; }
+.badge.play { background: #a4472b; color: #fff; border-color: #a4472b; }
+.badge.coming { background: #efe6d6; color: #6a5538; }
+.picker-foot { margin-top: 22px; text-align: center; font-size: 12px; opacity: .55; }
+
+@media (max-width: 600px) {
+  .hint { bottom: 40px; font-size: 12px; }
+  .title span { display: none; }
+  .picker { padding: 14px 12px 32px; }
+  .picker-head h1 { font-size: 22px; }
+  .card .thumb { height: 76px; }
+}
