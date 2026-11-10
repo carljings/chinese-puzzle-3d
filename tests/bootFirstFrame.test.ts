@@ -33,10 +33,12 @@ describe('first render does not await texture / baked mesh / env work', () => {
     expect(src).toMatch(/await import\('\.\.\/render\/woodMaterial'\)/);
   });
 
-  it('80 has no texture, PMREM or baked-mesh load', () => {
+  it('80 applies the prebaked iron env only after firstFrame (no runtime PMREM)', () => {
     const src = read('src/jiulianhuan/boot.ts');
-    expect(src).not.toMatch(/loadWoodTextures|loadBakedMeshes|PMREM|loadIronEnv|fromScene/);
-    expect(src.indexOf("markBoot('fullyTextured')")).toBeGreaterThan(firstFrameIndex(src));
+    const mark = firstFrameIndex(src);
+    expect(src.indexOf('void applyEnv()')).toBeGreaterThan(mark);
+    expect(src).toMatch(/loadIronEnv/);
+    expect(src).not.toMatch(/loadWoodTextures|loadBakedMeshes|PMREMGenerator|fromScene\(/);
   });
 
   it('81 applies environment only after firstFrame (prebaked on low, PMREM on mid/high)', () => {

@@ -47,4 +47,10 @@ describe('pre-baked iron-wire environment (益智铁)', () => {
     expect(src).not.toMatch(/first-frame lights are the final look/);
     expect(src.indexOf('void applyEnv()')).toBeGreaterThan(src.indexOf("markBoot('firstFrame')"));
   });
+
+  it('80 boot loads the prebaked env after firstFrame', () => {
+    const src = readFileSync(resolve('src/jiulianhuan/boot.ts'), 'utf8');
+    expect(src).toMatch(/loadIronEnv/);
+    expect(src.indexOf('void applyEnv()')).toBeGreaterThan(src.indexOf("markBoot('firstFrame')"));
+  });
 });

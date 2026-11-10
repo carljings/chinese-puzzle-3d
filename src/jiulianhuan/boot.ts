@@ -21,7 +21,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
 import type { BootHandles } from '../bootTypes';
-import { markBoot } from '../bootTiming';
+import { fadeUniform, markBoot } from '../bootTiming';
 import raw from '../data/jiulianhuan.json';
 import type { RingsDef, RingsVariant } from './types';
 import {
@@ -427,6 +427,18 @@ export async function bootJiulian(
   let running = true;
   let raf = 0;
   let firstMarked = false;
+  let envTex: import('three').Texture | null = null;
+  async function applyEnv(): Promise<void> {
+    // Every tier: pre-baked CubeUV studio (no runtime PMREM). Shared 益智铁 helper.
+    const { loadIronEnv, IRON_ENV_DEFAULT_INTENSITY } = await import('../ironring/env');
+    envTex = await loadIronEnv();
+    scene.environment = envTex;
+    scene.environmentIntensity = 0;
+    await fadeUniform((u) => {
+      scene.environmentIntensity = IRON_ENV_DEFAULT_INTENSITY * u;
+    });
+    markBoot('fullyTextured');
+  }
   const frame = () => {
     if (!running) return;
     controls.update();
@@ -439,7 +451,10 @@ export async function bootJiulian(
         renderer.setPixelRatio(target);
         renderer.setSize(stage.clientWidth, stage.clientHeight, false);
       }
-      markBoot('fullyTextured');
+      void applyEnv().catch((e) => {
+        console.warn('env upgrade failed', e);
+        markBoot('fullyTextured');
+      });
     }
     raf = requestAnimationFrame(frame);
   };
@@ -472,6 +487,7 @@ export async function bootJiulian(
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       clearUiTheme(ui);
       ui.innerHTML = '';
+      envTex?.dispose();
       renderer.dispose();
       renderer.domElement.remove();
       delete (window as unknown as { __game?: unknown }).__game;
