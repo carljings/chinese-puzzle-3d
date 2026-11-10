@@ -16,12 +16,13 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  Box3,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
 import { loadWoodTextures, createWoodMaterial, stickTint } from '../render/woodMaterial';
-import type { BootHandles } from '../bootGame';
+import type { BootHandles } from '../bootTypes';
 import raw from '../data/kongmingqi.json';
 import type { BoardDef, KongmingDef } from './types';
 import {
@@ -37,6 +38,7 @@ import {
 } from './core';
 import { hintMove, validateBoard } from './solve';
 import { hudBottomHtml } from '../ui/hudBottom';
+import { fitCameraToBounds } from '../render/scene';
 
 const CELL = 1.05;
 
@@ -328,6 +330,7 @@ export async function bootKongming(
       rebuildBoardMesh();
       rebuildPegs();
       mountUi();
+      fitView();
       emit();
     });
     const refresh = () => {
@@ -356,9 +359,25 @@ export async function bootKongming(
     refresh();
   }
 
+
+  const fitView = (): void => {
+    const w = Math.max(1, stage.clientWidth);
+    const h = Math.max(1, stage.clientHeight);
+    camera.aspect = w / h;
+    scene.updateMatrixWorld(true);
+    const box = new Box3();
+    box.expandByObject(boardGroup);
+    box.expandByObject(pegGroup);
+    if (box.isEmpty()) return;
+    const dir = camera.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1e-8) dir.set(0, 13.5, 9.5);
+    fitCameraToBounds(camera, controls, box, dir);
+  };
+
   rebuildBoardMesh();
   rebuildPegs();
   mountUi();
+  fitView();
 
   function setPointer(e: PointerEvent) {
     const r = renderer.domElement.getBoundingClientRect();
@@ -394,8 +413,9 @@ export async function bootKongming(
 
   const onResize = () => {
     renderer.setSize(stage.clientWidth, stage.clientHeight);
-    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.aspect = stage.clientWidth / Math.max(stage.clientHeight, 1);
     camera.updateProjectionMatrix();
+    fitView();
   };
   window.addEventListener('resize', onResize);
 
