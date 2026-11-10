@@ -1,7 +1,7 @@
 import './style.css';
 import { mountPicker, unmountPicker } from './ui/picker';
 import { navigate, onRouteChange, parseHash } from './router';
-import type { BootHandles } from './bootGame';
+import type { BootHandles } from './bootTypes';
 
 const stage = document.getElementById('stage')!;
 const ui = document.getElementById('ui')!;
