@@ -177,8 +177,10 @@ export async function bootHuarong(
   ui: HTMLElement,
   opts: { onBack: () => void },
 ): Promise<BootHandles> {
+  // All first-screen marks are milliseconds from navigationStart (performance.timeOrigin).
+  // Do not subtract bootHuarong start — the tester measures from page open until wood+labels.
   const t0 = performance.now();
-  const timing: Record<string, number> = { bootStart: 0 };
+  const timing: Record<string, number> = { bootStart: Math.round(t0) };
   const publishTimings = () => {
     const hook = window as unknown as {
       __bootTiming?: Record<string, number>;
@@ -188,7 +190,7 @@ export async function bootHuarong(
     hook.__bootTimings = { ...timing };
   };
   const mark = (name: string) => {
-    timing[name] = Math.round(performance.now() - t0);
+    timing[name] = Math.round(performance.now());
     try {
       performance.mark(`huarong:${name}`);
     } catch {
@@ -676,7 +678,7 @@ export async function bootHuarong(
       finishTextured(true, 0);
       return;
     }
-    timing.fadeStarted = Math.round(performance.now() - t0);
+    timing.fadeStarted = Math.round(performance.now());
     fadeStart = performance.now();
     publishTimings();
   })();

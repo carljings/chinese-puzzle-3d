@@ -1,4 +1,4 @@
-/** Shared first-screen marks for every game route (first frame vs fully textured). */
+/** Shared first-screen marks for every game route.\n * Values are milliseconds from navigationStart (performance.timeOrigin / performance.now()). */
 export type BootTimings = {
   firstFrame?: number;
   fullyTextured?: number;
