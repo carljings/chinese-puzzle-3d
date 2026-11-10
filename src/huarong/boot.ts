@@ -35,7 +35,6 @@ import {
   slideOne,
 } from './core';
 import { validateLayout } from './solve';
-import { hudBottomHtml } from '../ui/hudBottom';
 
 const CELL = 1.05;
 const GAP = 0.06;
@@ -207,11 +206,11 @@ export async function bootHuarong(
         <select id="layout" class="layout-sel">${layoutOpts}</select>
       </div>
       <div class="banner" id="banner" hidden><div class="big">逃出华容道</div><div class="small"><span id="bmoves"></span> 步 · 最短 ${layout.minSteps}</div></div>
-      ${hudBottomHtml({
-        hint: '拖动木块滑动 · 曹操从底边中央离开即通关<br/>最短步按「一块连续滑动算一步」计',
-        credit: `布局出处见数据文件 · <a href="${layout.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a>`,
-        tierHtml: `画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}`,
-      })}
+      <div class="hud-bottom">
+      <div class="hint" id="hint">拖动木块滑动 · 曹操从底边中央离开即通关<br/>最短步按「一块连续滑动算一步」计</div>
+      <div class="credit" id="credit">布局出处见数据文件 · <a href="${layout.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a></div>
+      <div class="tier">画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}</div>
+      </div>
     `;
     ui.querySelector('#back')!.addEventListener('click', () => opts.onBack());
     ui.querySelector('#reset')!.addEventListener('click', () => {
