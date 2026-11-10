@@ -39,8 +39,8 @@ export const CATALOG: CatalogEntry[] = [
   {
     id: 'luban12',
     name: { zh: '十二根鲁班锁', en: 'Twelve-Stick Luban Lock' },
-    blurb: '十二根木条的高难度直线锁。',
-    status: 'coming',
+    blurb: 'Altekruse 十二同形 SOS 木条，直线抽拉拆解。',
+    status: 'playable',
     product: 'PRODUCT-83',
     accent: '#6b4423',
     glyph: '十二',
