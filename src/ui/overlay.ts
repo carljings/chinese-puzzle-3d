@@ -1,7 +1,6 @@
 import type { Game } from '../game';
 import { saveTier, savedTier, type QualityPreset, type QualitySource, type QualityTier } from '../quality';
 import type { Sound } from '../audio/sound';
-import { hudBottomHtml } from './hudBottom';
 
 const TIER_ZH: Record<QualityTier, string> = { low: '低', mid: '中', high: '高' };
 
@@ -58,12 +57,14 @@ export function mountOverlay(
       <div class="row"><span>声音 Sound</span><button type="button" id="snd"></button></div>
     </div>
     <div class="banner" id="banner" hidden><div class="big">解开了</div><div class="small">Solved! · <span id="bmoves"></span> moves</div></div>
-    ${hudBottomHtml({
-      fps: true,
-      tierHtml: `画质 ${TIER_ZH[q.tier]} ${q.tier.toUpperCase()}${qSource === 'auto' ? ' (auto)' : ''}`,
-      hint: '按住木条沿轴拖动 · 拖空白处旋转 · 双指缩放<br/>Drag a stick along an axis · drag empty space to orbit',
-      creditBlock: creditHtml(game),
-    })}
+    <div class="hud-bottom">
+      <div class="hud-meta">
+        <div class="fps" id="fps"></div>
+        <div class="tier" id="tier">画质 ${TIER_ZH[q.tier]} ${q.tier.toUpperCase()}${qSource === 'auto' ? ' (auto)' : ''}</div>
+      </div>
+      <div class="hint" id="hint">按住木条沿轴拖动 · 拖空白处旋转 · 双指缩放<br/>Drag a stick along an axis · drag empty space to orbit</div>
+      ${creditHtml(game)}
+    </div>
   `;
   const $ = (id: string) => root.querySelector<HTMLElement>('#' + id)!;
   const moves = $('moves');
