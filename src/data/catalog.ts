@@ -55,10 +55,10 @@ export const CATALOG: CatalogEntry[] = [
     glyph: '球',
   },
   {
-    id: 'huarong',
+    id: 'huarongdao',
     name: { zh: '华容道', en: 'Huarong Dao' },
     blurb: '三国华容道：挪开将士，放曹操出走。',
-    status: 'coming',
+    status: 'playable',
     product: 'PRODUCT-78',
     accent: '#b33a2b',
     glyph: '道',

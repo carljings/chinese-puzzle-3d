@@ -20,9 +20,9 @@ describe('PRODUCT-82 catalog', () => {
   });
 
   it('luban6 and luban9 are playable; the rest are coming', () => {
-    expect(playableIds()).toEqual(['luban6', 'luban9']);
+    expect(playableIds()).toEqual(['luban6', 'luban9', 'huarongdao']);
     for (const e of CATALOG) {
-      if (e.id === 'luban6' || e.id === 'luban9') expect(e.status).toBe('playable');
+      if (e.id === 'luban6' || e.id === 'luban9' || e.id === 'huarongdao') expect(e.status).toBe('playable');
       else expect(e.status).toBe('coming');
     }
   });
@@ -57,6 +57,7 @@ describe('PRODUCT-82 hash router', () => {
   it('playable deep-links open the game', () => {
     expect(parseHash('#luban6')).toEqual({ kind: 'game', id: 'luban6', entry: findEntry('luban6') });
     expect(parseHash('#luban9')).toEqual({ kind: 'game', id: 'luban9', entry: findEntry('luban9') });
+    expect(parseHash('#huarongdao')).toEqual({ kind: 'game', id: 'huarongdao', entry: findEntry('huarongdao') });
     expect(parseHash('#/luban9').kind).toBe('game');
   });
 

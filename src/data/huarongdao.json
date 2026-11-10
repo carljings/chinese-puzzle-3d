@@ -1,0 +1,1583 @@
+{
+  "id": "huarongdao",
+  "name": {
+    "zh": "华容道",
+    "en": "Huarong Dao"
+  },
+  "description": {
+    "zh": "4×5 木盘滑动华容道。把 2×2 的曹操移到底边中央出口即通关。",
+    "en": "4×5 sliding-block Huarong Dao. Slide the 2×2 Cao Cao to the bottom-centre exit."
+  },
+  "board": {
+    "w": 4,
+    "h": 5,
+    "exit": {
+      "x": 1,
+      "y": 3,
+      "w": 2,
+      "h": 2
+    }
+  },
+  "unit": 1,
+  "layouts": [
+    {
+      "id": "hengdaolima",
+      "name": {
+        "zh": "横刀立马",
+        "en": "Heng Dao Li Ma"
+      },
+      "minSteps": 81,
+      "counting": {
+        "zh": "同一块棋子沿空位滑动到新位置算 1 步（可连滑多格；1×1 卒可拐弯）。换一块棋子才加 1。",
+        "en": "Relocating one piece through empty cells counts as 1 step (multi-cell slides; 1×1 may turn). Switching pieces increments the count."
+      },
+      "sources": [
+        {
+          "title": "华容道解法：横刀立马 81 步（PuzzlePave）",
+          "url": "https://puzzlepave.com/zh/guide/huarongdao",
+          "note": "Published minimum 81 under continuous same-piece move counting"
+        },
+        {
+          "title": "华容道 · 求解器（hrdsolver）",
+          "url": "https://hrdsolver.com/",
+          "note": "名局横刀立马最少 81 步"
+        }
+      ],
+      "pieces": [
+        {
+          "id": "cao",
+          "name": {
+            "zh": "曹操",
+            "en": "Cao Cao"
+          },
+          "w": 2,
+          "h": 2,
+          "x": 1,
+          "y": 0,
+          "tone": "#a4472b"
+        },
+        {
+          "id": "guan",
+          "name": {
+            "zh": "关羽",
+            "en": "Guan Yu"
+          },
+          "w": 2,
+          "h": 1,
+          "x": 1,
+          "y": 2,
+          "tone": "#8b5a2b"
+        },
+        {
+          "id": "zhang",
+          "name": {
+            "zh": "张飞",
+            "en": "Zhang Fei"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 0,
+          "y": 0,
+          "tone": "#6b4423"
+        },
+        {
+          "id": "ma",
+          "name": {
+            "zh": "马超",
+            "en": "Ma Chao"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 3,
+          "y": 0,
+          "tone": "#9a6b3f"
+        },
+        {
+          "id": "huang",
+          "name": {
+            "zh": "黄忠",
+            "en": "Huang Zhong"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 0,
+          "y": 2,
+          "tone": "#c47a3a"
+        },
+        {
+          "id": "zhao",
+          "name": {
+            "zh": "赵云",
+            "en": "Zhao Yun"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 3,
+          "y": 2,
+          "tone": "#7a5c3a"
+        },
+        {
+          "id": "s1",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 1,
+          "y": 3,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s2",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 2,
+          "y": 3,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s3",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 0,
+          "y": 4,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s4",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 3,
+          "y": 4,
+          "tone": "#d4a06a"
+        }
+      ],
+      "solution": [
+        {
+          "piece": "s1",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 3
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "huang",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s3",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s4",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "piece": "s1",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "s2",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "huang",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "zhao",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "ma",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "cao",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "s4",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "s2",
+          "x": 0,
+          "y": 1
+        },
+        {
+          "piece": "huang",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "zhang",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "ma",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "s1",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "zhang",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "piece": "huang",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 1
+        },
+        {
+          "piece": "s4",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 0,
+          "y": 1
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s3",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 1
+        },
+        {
+          "piece": "ma",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "cao",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 1
+        },
+        {
+          "piece": "s1",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "ma",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "s1",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "s2",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "huang",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "ma",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "s2",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s4",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 3,
+          "y": 3
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 3
+        }
+      ]
+    },
+    {
+      "id": "zhihuiruoding",
+      "name": {
+        "zh": "指挥若定",
+        "en": "Zhi Hui Ruo Ding"
+      },
+      "minSteps": 70,
+      "counting": {
+        "zh": "同一块棋子沿空位滑动到新位置算 1 步（可连滑多格；1×1 卒可拐弯）。换一块棋子才加 1。",
+        "en": "Relocating one piece through empty cells counts as 1 step (multi-cell slides; 1×1 may turn). Switching pieces increments the count."
+      },
+      "sources": [
+        {
+          "title": "华容道 · 求解器（hrdsolver）",
+          "url": "https://hrdsolver.com/",
+          "note": "指挥若定最少 70 步"
+        },
+        {
+          "title": "华容道-EOP小游戏",
+          "url": "https://game.everyonepiano.cn/35-huarongdao/",
+          "note": "指挥若定 70步"
+        }
+      ],
+      "pieces": [
+        {
+          "id": "cao",
+          "name": {
+            "zh": "曹操",
+            "en": "Cao Cao"
+          },
+          "w": 2,
+          "h": 2,
+          "x": 1,
+          "y": 0,
+          "tone": "#a4472b"
+        },
+        {
+          "id": "guan",
+          "name": {
+            "zh": "关羽",
+            "en": "Guan Yu"
+          },
+          "w": 2,
+          "h": 1,
+          "x": 1,
+          "y": 2,
+          "tone": "#8b5a2b"
+        },
+        {
+          "id": "zhang",
+          "name": {
+            "zh": "张飞",
+            "en": "Zhang Fei"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 0,
+          "y": 0,
+          "tone": "#6b4423"
+        },
+        {
+          "id": "zhao",
+          "name": {
+            "zh": "赵云",
+            "en": "Zhao Yun"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 3,
+          "y": 0,
+          "tone": "#7a5c3a"
+        },
+        {
+          "id": "ma",
+          "name": {
+            "zh": "马超",
+            "en": "Ma Chao"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 0,
+          "y": 3,
+          "tone": "#9a6b3f"
+        },
+        {
+          "id": "huang",
+          "name": {
+            "zh": "黄忠",
+            "en": "Huang Zhong"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 3,
+          "y": 3,
+          "tone": "#c47a3a"
+        },
+        {
+          "id": "s1",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 0,
+          "y": 2,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s2",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 3,
+          "y": 2,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s3",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 1,
+          "y": 3,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s4",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 2,
+          "y": 3,
+          "tone": "#d4a06a"
+        }
+      ],
+      "solution": [
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "ma",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "s2",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 1
+        },
+        {
+          "piece": "s3",
+          "x": 3,
+          "y": 3
+        },
+        {
+          "piece": "s4",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "piece": "ma",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "ma",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "ma",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "zhao",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "s2",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "s3",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "ma",
+          "x": 3,
+          "y": 3
+        },
+        {
+          "piece": "zhao",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "zhang",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 1
+        },
+        {
+          "piece": "s2",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "zhang",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 1
+        },
+        {
+          "piece": "s3",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "ma",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "piece": "s1",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 0,
+          "y": 1
+        },
+        {
+          "piece": "zhao",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s3",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "zhao",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "ma",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "cao",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s2",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "guan",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 3
+        }
+      ]
+    },
+    {
+      "id": "jiangyongcaoying",
+      "name": {
+        "zh": "将拥曹营",
+        "en": "Jiang Yong Cao Ying"
+      },
+      "minSteps": 72,
+      "counting": {
+        "zh": "同一块棋子沿空位滑动到新位置算 1 步（可连滑多格；1×1 卒可拐弯）。换一块棋子才加 1。",
+        "en": "Relocating one piece through empty cells counts as 1 step (multi-cell slides; 1×1 may turn). Switching pieces increments the count."
+      },
+      "sources": [
+        {
+          "title": "华容道 · 求解器（hrdsolver） / EOP",
+          "url": "https://game.everyonepiano.cn/35-huarongdao/",
+          "note": "将拥曹营 72步"
+        },
+        {
+          "title": "Klotski monkeymore 將擁曹營",
+          "url": "https://klotski.monkeymore.app/level/295",
+          "note": "最少 72"
+        }
+      ],
+      "pieces": [
+        {
+          "id": "cao",
+          "name": {
+            "zh": "曹操",
+            "en": "Cao Cao"
+          },
+          "w": 2,
+          "h": 2,
+          "x": 1,
+          "y": 0,
+          "tone": "#a4472b"
+        },
+        {
+          "id": "guan",
+          "name": {
+            "zh": "关羽",
+            "en": "Guan Yu"
+          },
+          "w": 2,
+          "h": 1,
+          "x": 1,
+          "y": 2,
+          "tone": "#8b5a2b"
+        },
+        {
+          "id": "zhang",
+          "name": {
+            "zh": "张飞",
+            "en": "Zhang Fei"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 0,
+          "y": 1,
+          "tone": "#6b4423"
+        },
+        {
+          "id": "zhao",
+          "name": {
+            "zh": "赵云",
+            "en": "Zhao Yun"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 3,
+          "y": 1,
+          "tone": "#7a5c3a"
+        },
+        {
+          "id": "ma",
+          "name": {
+            "zh": "马超",
+            "en": "Ma Chao"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 0,
+          "y": 3,
+          "tone": "#9a6b3f"
+        },
+        {
+          "id": "huang",
+          "name": {
+            "zh": "黄忠",
+            "en": "Huang Zhong"
+          },
+          "w": 1,
+          "h": 2,
+          "x": 3,
+          "y": 3,
+          "tone": "#c47a3a"
+        },
+        {
+          "id": "s1",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 0,
+          "y": 0,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s2",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 3,
+          "y": 0,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s3",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 1,
+          "y": 3,
+          "tone": "#d4a06a"
+        },
+        {
+          "id": "s4",
+          "name": {
+            "zh": "卒",
+            "en": "Soldier"
+          },
+          "w": 1,
+          "h": 1,
+          "x": 2,
+          "y": 3,
+          "tone": "#d4a06a"
+        }
+      ],
+      "solution": [
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "guan",
+          "x": 1,
+          "y": 3
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 1
+        },
+        {
+          "piece": "s1",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "ma",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s2",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "guan",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "s1",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "zhang",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "ma",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 1
+        },
+        {
+          "piece": "s2",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "s1",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 3
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 1
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "ma",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "s1",
+          "x": 1,
+          "y": 1
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "ma",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 1
+        },
+        {
+          "piece": "s2",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "s3",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "huang",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "cao",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s1",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 1,
+          "y": 1
+        },
+        {
+          "piece": "s2",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "zhang",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "ma",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 0,
+          "y": 4
+        },
+        {
+          "piece": "s1",
+          "x": 1,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "s2",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 1
+        },
+        {
+          "piece": "zhang",
+          "x": 1,
+          "y": 0
+        },
+        {
+          "piece": "ma",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s2",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "huang",
+          "x": 2,
+          "y": 0
+        },
+        {
+          "piece": "zhao",
+          "x": 3,
+          "y": 0
+        },
+        {
+          "piece": "s3",
+          "x": 3,
+          "y": 2
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 3
+        },
+        {
+          "piece": "s1",
+          "x": 3,
+          "y": 4
+        },
+        {
+          "piece": "s4",
+          "x": 2,
+          "y": 4
+        },
+        {
+          "piece": "cao",
+          "x": 0,
+          "y": 3
+        },
+        {
+          "piece": "s2",
+          "x": 0,
+          "y": 2
+        },
+        {
+          "piece": "s3",
+          "x": 1,
+          "y": 2
+        },
+        {
+          "piece": "guan",
+          "x": 2,
+          "y": 2
+        },
+        {
+          "piece": "s4",
+          "x": 3,
+          "y": 3
+        },
+        {
+          "piece": "cao",
+          "x": 1,
+          "y": 3
+        }
+      ]
+    }
+  ]
+}
