@@ -222,7 +222,6 @@ export async function bootHuarong(
     stickTint: typeof import('../render/woodMaterial').stickTint;
   };
   let woodApi: WoodApi | null = null;
-  let woodResolvedBeforeFirstFrame = false;
   const woodPromise: Promise<WoodApi | null> = import('../render/woodMaterial')
     .then((mod) =>
       mod.loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy()).then((tex) => ({
@@ -365,7 +364,6 @@ export async function bootHuarong(
     /* compile is best-effort */
   }
   renderer.render(scene, camera);
-  if (woodApi) woodResolvedBeforeFirstFrame = true;
   mark('firstFrame');
 
   function applyWoodLayer(v: View, fade: number, commit: boolean): void {
@@ -665,17 +663,11 @@ export async function bootHuarong(
       /* */
     }
     mark('texturesMounted');
-    const skipFade = woodResolvedBeforeFirstFrame || fadePause;
     const hook = window as unknown as { __fadeReady?: boolean };
     hook.__fadeReady = true;
     if (fadePause) {
       setFade(0);
       publishTimings();
-      return;
-    }
-    if (skipFade) {
-      setFade(1);
-      finishTextured(true, 0);
       return;
     }
     timing.fadeStarted = Math.round(performance.now());

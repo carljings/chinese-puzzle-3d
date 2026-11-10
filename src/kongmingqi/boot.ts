@@ -24,7 +24,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
-import { loadWoodTextures, createWoodMaterial, stickTint } from '../render/woodMaterial';
+import { stickTint } from '../render/stickTint';
 import type { BootHandles } from '../bootTypes';
 import raw from '../data/kongmingqi.json';
 import type { BoardDef, KongmingDef } from './types';
@@ -92,7 +92,9 @@ export async function bootKongming(
   sun.position.set(5, 12, 6);
   scene.add(sun);
 
-  let tex: Awaited<ReturnType<typeof loadWoodTextures>> | null = null;
+  type WoodMod = typeof import('../render/woodMaterial');
+  let tex: Awaited<ReturnType<WoodMod['loadWoodTextures']>> | null = null;
+  let createWoodMaterial: WoodMod['createWoodMaterial'] | null = null;
   let woodFade = 0;
 
   const boardGroup = new Group();
@@ -222,7 +224,7 @@ export async function bootKongming(
   }
 
   function applyWoodInPlace(): void {
-    if (!tex || !trayMesh) return;
+    if (!tex || !trayMesh || !createWoodMaterial) return;
     const nextTray = createWoodMaterial(preset, tex, {
       longAxis: 0,
       tint: stickTint('#6b4a2e', 1),
@@ -512,7 +514,9 @@ export async function bootKongming(
   };
   async function upgradeLook(): Promise<void> {
     try {
-      tex = await loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy());
+      const wood = await import('../render/woodMaterial');
+      tex = await wood.loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy());
+      createWoodMaterial = wood.createWoodMaterial;
     } catch (e) {
       console.warn('wood textures unavailable', e);
       markBoot('fullyTextured');
