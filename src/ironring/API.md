@@ -26,7 +26,7 @@ import {
 | Symbol | Role |
 |---|---|
 | `makeMetalMaterial` | `MeshStandardMaterial` metal preset |
-| `makeWireTube` | Three.js `TubeGeometry` mesh along a centerline |
+| `makeWireTube` | Three.js `TubeGeometry` mesh along a centerline (default 256×16; mesh-only, not collision) |
 | `resampleCenterline` | densify for collision / meshing |
 | `transformCenterline` | apply rigid pose |
 | `wiresClear` | collision predicate |
