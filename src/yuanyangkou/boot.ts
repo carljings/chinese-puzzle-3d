@@ -18,6 +18,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
 import type { BootHandles } from '../bootGame';
+import { hudBottomHtml } from '../ui/hudBottom';
 import { makeMetalMaterial, makeWireTube, resampleCenterline } from '../ironring';
 import { pieceLocalCenterline, pieceRadius } from './geom';
 import {
@@ -47,9 +48,8 @@ export async function bootYuanyang(
 
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   const { preset } = resolveQuality(gpuString(renderer.getContext()));
-  // Mid/high: cap at 2 (do not change global quality.ts / low-tier cap — PRODUCT-76 owns that).
-  const prCap = preset.tier === 'low' ? preset.pixelRatioCap : 2;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, prCap));
+  // pixelRatio comes from the shared quality preset (PRODUCT-76 owns caps).
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, preset.pixelRatioCap));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -186,18 +186,13 @@ export async function bootYuanyang(
       <button id="undo" type="button">撤销</button>
       <button id="reset" type="button">重置</button>
     </div>
-    <div class="hud-bottom hud-bottom-dark" id="yy-hud">
-      <div id="yy-win" class="yy-win">通关！两扣已分开。可重置再装回（逆向拖）。</div>
-      <div id="yy-status" class="yy-status"></div>
-      <div class="hint" id="hint">按住右边扣沿解法路径拖动 · 左扣固定<br/>Drag the right buckle along the published path · left stays fixed</div>
-      <div class="credit" id="credit">
-        造型依据「鸳鸯扣」照片描摹（ESTIMATE 尺寸）·
-        <a href="https://abnormalcube.blogspot.com/2021/12/puzzle-and-perplex-mandarin-duck.html" target="_blank" rel="noopener noreferrer">不正常魔術方塊</a>
-        · 解法
-        <a href="https://www.douyin.com/shipin/7629890241386383375" target="_blank" rel="noopener noreferrer">抖音益智铁教程</a>
-        · 线径等见代码 ESTIMATE
-      </div>
-    </div>
+    ${hudBottomHtml({
+      dark: true,
+      messageBlock: '<div id="yy-win" class="yy-win">通关！两扣已分开。可重置再装回（逆向拖）。</div>',
+      statusHtml: '',
+      hint: '按住右边扣沿解法路径拖动 · 左扣固定<br/>Drag the right buckle along the published path · left stays fixed',
+      credit: '造型依据「鸳鸯扣」照片描摹（ESTIMATE 尺寸）· <a href="https://abnormalcube.blogspot.com/2021/12/puzzle-and-perplex-mandarin-duck.html" target="_blank" rel="noopener noreferrer">不正常魔術方塊</a> · 解法 <a href="https://www.douyin.com/shipin/7629890241386383375" target="_blank" rel="noopener noreferrer">抖音益智铁教程</a> · 线径等见代码 ESTIMATE',
+    })}
   `;
 
   ui.querySelector('#back')!.addEventListener('click', () => opts.onBack());
