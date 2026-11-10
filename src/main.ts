@@ -40,8 +40,7 @@ async function showGame(id: string): Promise<void> {
       boot = null;
       currentGameId = null;
     }
-    const { unmountPicker } = await import('./ui/picker');
-    unmountPicker(pickerRoot);
+    pickerRoot.innerHTML = '';
     pickerRoot.hidden = true;
     stage.hidden = false;
     ui.hidden = false;

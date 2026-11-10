@@ -288,10 +288,16 @@ export async function bootYuanyang(
       firstMarked = true;
       markBoot('firstFrame');
       raiseBacking();
-      void applyEnv().catch((e) => {
-        console.warn('env upgrade failed', e);
+      // Low tier has pmremEnv=false: the first-frame lights are the final look.
+      // fromScene(RoomEnvironment) is ~2.7s on software GL and would miss <=1.5s.
+      if (preset.pmremEnv) {
+        void applyEnv().catch((e) => {
+          console.warn('env upgrade failed', e);
+          markBoot('fullyTextured');
+        });
+      } else {
         markBoot('fullyTextured');
-      });
+      }
     }
     raf = requestAnimationFrame(tick);
   };
