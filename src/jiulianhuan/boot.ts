@@ -33,7 +33,7 @@ import {
   toggle,
 } from './core';
 import { hintMove, solveClearFrom } from './solve';
-import { hudBottomHtml } from '../ui/hudBottom';
+import { applyUiTheme, clearUiTheme, hudBottomHtml } from '../ui/hudBottom';
 import { fitCameraToBounds } from '../render/scene';
 
 const SPACING = 0.55;
@@ -61,6 +61,7 @@ export async function bootJiulian(
 ): Promise<BootHandles> {
   const def = raw as RingsDef;
   document.title = `${def.name.zh} · ${def.name.en}`;
+  applyUiTheme(ui, 'dark');
   let variantIndex = 1; // default 9 rings
   let variant: RingsVariant = def.variants[variantIndex];
   let n = variant.ringCount;
@@ -457,6 +458,7 @@ export async function bootJiulian(
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      clearUiTheme(ui);
       ui.innerHTML = '';
       renderer.dispose();
       renderer.domElement.remove();

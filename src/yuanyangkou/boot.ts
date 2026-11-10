@@ -18,7 +18,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { gpuString, resolveQuality } from '../quality';
 import { Sound } from '../audio/sound';
 import type { BootHandles } from '../bootGame';
-import { hudBottomHtml } from '../ui/hudBottom';
+import { applyUiTheme, clearUiTheme, hudBottomHtml } from '../ui/hudBottom';
 import { makeMetalMaterial, makeWireTube, resampleCenterline } from '../ironring';
 import { pieceLocalCenterline, pieceRadius } from './geom';
 import {
@@ -45,6 +45,7 @@ export async function bootYuanyang(
   opts: { onBack: () => void },
 ): Promise<BootHandles> {
   document.title = '鸳鸯扣 · Mandarin Duck Buckle';
+  applyUiTheme(ui, 'dark');
 
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   const { preset } = resolveQuality(gpuString(renderer.getContext()));
@@ -281,6 +282,7 @@ export async function bootYuanyang(
       envTex.dispose();
       renderer.dispose();
       stage.innerHTML = '';
+      clearUiTheme(ui);
       ui.innerHTML = '';
     },
   } as BootHandles;
