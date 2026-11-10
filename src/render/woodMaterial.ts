@@ -169,12 +169,36 @@ const FRAG_MAP_CHEAP = /* glsl */ `
 }
 `;
 
+// Low tier, FPS path: albedo grain only (one texture fetch, geometry normals). Colour
+// stays the same; bump/roughness maps are the first shading cost we drop when a
+// product misses the 54 FPS target on software GL. Mid/high are unchanged.
+const FRAG_MAP_ALBEDO = /* glsl */ `
+{
+  vec3 q = uPerm * vObjPos * uScale + uOff;
+  vec3 nq = normalize(uPerm * vObjN);
+  vec3 a = abs(nq);
+  vec3 alb;
+  if (a.x >= a.y && a.x >= a.z) {
+    alb = texture2D(uEndA, q.yz).rgb;
+  } else {
+    bool y = a.y >= a.z;
+    vec2 uv = y ? q.xz : vec2(q.x, q.y + 0.37);
+    alb = texture2D(uSideA, uv).rgb;
+  }
+  alb = alb * (alb * (alb * 0.305306 + 0.682171) + 0.012523);
+  diffuseColor.rgb = mix(uPlain, diffuseColor.rgb * alb * uTint, uFade);
+  woodRough = mix(0.72, 0.55, uFade);
+  woodN = vObjN;
+}
+`;
+
 /**
  * Wood material: MeshStandard (low) or MeshPhysical + clearcoat (mid/high), patched with a
  * triplanar side/end-grain shader, packed normal+roughness maps and the baked per-vertex AO.
  */
 export function createWoodMaterial(q: QualityPreset, tex: WoodTextures, o: WoodOptions): MeshStandardMaterial {
   const detail = q.woodDetail;
+  const albedoOnly = q.tier === 'low' && !detail;
   const common = { color: 0xffffff, roughness: 1, metalness: 0 };
   const mat: MeshStandardMaterial = q.clearcoat
     ? new MeshPhysicalMaterial({ ...common, clearcoat: 0.22, clearcoatRoughness: 0.32, sheen: 0.12, sheenRoughness: 0.8, sheenColor: new Color('#ffd2a8') })
@@ -201,7 +225,7 @@ export function createWoodMaterial(q: QualityPreset, tex: WoodTextures, o: WoodO
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = ao; vObjPos = position; vObjN = normal;');
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_DECL);
     f = f
-      .replace('#include <map_fragment>', detail ? FRAG_MAP : FRAG_MAP_CHEAP)
+      .replace('#include <map_fragment>', albedoOnly ? FRAG_MAP_ALBEDO : detail ? FRAG_MAP : FRAG_MAP_CHEAP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * woodRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normalMatrix * woodN);');
     s.fragmentShader = f.replace(
@@ -211,7 +235,7 @@ export function createWoodMaterial(q: QualityPreset, tex: WoodTextures, o: WoodO
          reflectedLight.directDiffuse *= mix(1.0, vAO, 0.45);`,
       );
   };
-  mat.customProgramCacheKey = () => `wood-${q.clearcoat ? 'phys' : 'std'}-${detail ? 'full' : 'cheap'}`;
+  mat.customProgramCacheKey = () => `wood-${q.clearcoat ? 'phys' : 'std'}-${albedoOnly ? 'albedo' : detail ? 'full' : 'cheap'}`;
   return mat;
 }
 
