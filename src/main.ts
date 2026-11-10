@@ -49,9 +49,14 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-// Progressive start: the flat first frame is up immediately; bevelled meshes, wood textures,
-// environment light and (mid/high) post-processing stream in right after.
+// After the first WebGL frame: raise backing resolution to min(dpr, cap), then stream in the
+// full look (meshes, wood, environment, and mid/high post-processing).
 requestAnimationFrame(() => {
+  const target = Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap);
+  if (handles.renderer.getPixelRatio() < target) {
+    handles.renderer.setPixelRatio(target);
+    handles.renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+  }
   handles.upgrade().catch((e) => console.error('upgrade failed', e));
 });
 
@@ -74,6 +79,18 @@ window.__game = {
   },
   get stats() {
     return { ...handles.stats };
+  },
+  /** CSS size, drawing-buffer size, and the pixel ratio actually applied (min(dpr, cap)). */
+  get canvas() {
+    const el = handles.renderer.domElement;
+    return {
+      cssW: el.clientWidth,
+      cssH: el.clientHeight,
+      backingW: el.width,
+      backingH: el.height,
+      pixelRatio: handles.renderer.getPixelRatio(),
+      dpr: window.devicePixelRatio,
+    };
   },
   get busy() {
     return game.busy;

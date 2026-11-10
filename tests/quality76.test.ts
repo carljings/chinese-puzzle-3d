@@ -28,6 +28,9 @@ describe('quality tiers', () => {
     expect(high.ao).toBe(1);
     expect(high.dof).toBe(true);
     expect(low.textureSize).toBeLessThan(mid.textureSize);
+    expect(low.pixelRatioCap).toBe(1.5);
+    expect(mid.pixelRatioCap).toBe(2);
+    expect(high.pixelRatioCap).toBe(2);
   });
 });
 

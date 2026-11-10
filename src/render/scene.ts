@@ -79,7 +79,10 @@ export interface SceneHandles {
 
 export function createScene(container: HTMLElement, def: PuzzleDef, state: PuzzleState, q: QualityPreset, renderer?: WebGLRenderer): SceneHandles {
   renderer ??= new WebGLRenderer({ antialias: q.antialias, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatioCap));
+  // First paint at 1x so the first WebGL frame matches V1.0's pixel budget (Slow 4G first-screen
+  // budget is tight). main.ts raises this to min(devicePixelRatio, cap) right after that frame;
+  // gameplay (and the tester's sharpness complaint) then runs at 1.5 / 2.
+  renderer.setPixelRatio(1);
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
