@@ -4,10 +4,13 @@ import {
   Color,
   CylinderGeometry,
   DirectionalLight,
+  DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Mesh,
   MeshStandardMaterial,
+  Object3D,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -97,9 +100,43 @@ export async function bootKongming(
   const pegGroup = new Group();
   scene.add(pegGroup);
 
-  type PegView = { id: number; mesh: Mesh; mat: MeshStandardMaterial };
-  let pegViews: PegView[] = [];
-  let holeMeshes: Mesh[] = [];
+  // One InstancedMesh for pegs and one for holes (33–37 draws -> 2), shared
+  // geometries. Low tier uses a cheap shared MeshStandardMaterial on pegs
+  // (wood shading cost is the first cut when FPS is short). Mid/high keep a
+  // single shared wood material on the pegs plus a wood tray.
+  const lowTier = preset.tier === 'low';
+  const dummy = new Object3D();
+  const pegGeo = new SphereGeometry(0.34, lowTier ? 16 : 20, lowTier ? 12 : 16);
+  const holeGeo = new CylinderGeometry(0.36, 0.32, 0.1, lowTier ? 12 : 18);
+  {
+    const nVert = pegGeo.attributes.position.count;
+    pegGeo.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
+  }
+  const holeColor = new Color('#3a2416');
+  const holeFlashColor = new Color('#e8b86d');
+  const pegTint = new Color('#c47a3a');
+  const trayPlain = new Color('#6b4a2e');
+  let trayMesh: Mesh | null = null;
+  let holeMesh: InstancedMesh | null = null;
+  let pegMesh: InstancedMesh | null = null;
+  let holeIds: number[] = [];
+  let pegIds: number[] = [];
+  let holeMat = new MeshStandardMaterial({ color: holeColor, roughness: 0.95 });
+  let pegMat = new MeshStandardMaterial({ color: pegTint, roughness: 0.45, metalness: 0.05 });
+  const selectedPeg = new Mesh(
+    pegGeo,
+    new MeshStandardMaterial({
+      color: pegTint,
+      roughness: 0.45,
+      metalness: 0.05,
+      emissive: new Color('#5a3010'),
+      emissiveIntensity: 0.35,
+    }),
+  );
+  selectedPeg.visible = false;
+  selectedPeg.scale.setScalar(1.15);
+  pegGroup.add(selectedPeg);
+  let holeFlashTimer = 0;
 
   let state = createState(board);
   const undo: ReturnType<typeof cloneState>[] = [];
@@ -124,142 +161,123 @@ export async function bootKongming(
   }
 
   function rebuildBoardMesh() {
-    while (boardGroup.children.length) {
-      const m = boardGroup.children.pop() as Mesh;
-      m.geometry.dispose();
-      (m.material as MeshStandardMaterial).dispose();
+    if (trayMesh) {
+      boardGroup.remove(trayMesh);
+      trayMesh.geometry.dispose();
+      (trayMesh.material as MeshStandardMaterial).dispose();
+      trayMesh = null;
     }
-    holeMeshes = [];
+    if (holeMesh) {
+      boardGroup.remove(holeMesh);
+      holeMesh = null;
+    }
     const { w, d } = boardSpan();
-    let trayMat: MeshStandardMaterial;
-    if (tex) {
-      trayMat = createWoodMaterial(preset, tex, {
-        longAxis: 0,
-        tint: stickTint('#6b4a2e', 1),
-        offset: new Vector3(0.12, 0.21, 0.07),
-      });
-      const geo = new BoxGeometry(w, 0.35, d);
-      const nVert = geo.attributes.position.count;
-      geo.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
-      const tray = new Mesh(geo, trayMat);
-      tray.position.y = -0.05;
-      boardGroup.add(tray);
-    } else {
-      const tray = new Mesh(new BoxGeometry(w, 0.35, d), new MeshStandardMaterial({ color: '#6b4a2e', roughness: 0.85 }));
-      tray.position.y = -0.05;
-      boardGroup.add(tray);
-    }
-    for (const h of board.holes) {
-      const dent = new Mesh(
-        new CylinderGeometry(0.36, 0.32, 0.1, 18),
-        new MeshStandardMaterial({ color: '#3a2416', roughness: 0.95 }),
-      );
-      const p = holeWorld(board, h.id);
-      dent.position.set(p.x, 0.12, p.z);
-      dent.userData.holeId = h.id;
-      boardGroup.add(dent);
-      holeMeshes.push(dent);
-    }
+    const geo = new BoxGeometry(w, 0.35, d);
+    const nVert = geo.attributes.position.count;
+    geo.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
+    trayMesh = new Mesh(geo, new MeshStandardMaterial({ color: trayPlain, roughness: 0.85 }));
+    trayMesh.position.y = -0.05;
+    boardGroup.add(trayMesh);
+
+    holeIds = board.holes.map((h) => h.id);
+    holeMesh = new InstancedMesh(holeGeo, holeMat, Math.max(1, holeIds.length));
+    holeMesh.count = holeIds.length;
+    holeMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    holeIds.forEach((id, i) => {
+      const p = holeWorld(board, id);
+      dummy.position.set(p.x, 0.12, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      holeMesh!.setMatrixAt(i, dummy.matrix);
+      holeMesh!.setColorAt(i, holeColor);
+    });
+    holeMesh.instanceMatrix.needsUpdate = true;
+    if (holeMesh.instanceColor) holeMesh.instanceColor.needsUpdate = true;
+    boardGroup.add(holeMesh);
   }
 
   function rebuildPegs() {
-    while (pegGroup.children.length) {
-      const m = pegGroup.children.pop() as Mesh;
-      m.geometry.dispose();
-      (m.material as MeshStandardMaterial).dispose();
+    if (pegMesh) {
+      pegGroup.remove(pegMesh);
+      pegMesh = null;
     }
-    pegViews = [];
-    for (const h of board.holes) {
-      if (!isOccupied(state, h.id)) continue;
-      let mat: MeshStandardMaterial;
-      if (tex) {
-        mat = createWoodMaterial(preset, tex, {
-          longAxis: 1,
-          tint: stickTint('#c47a3a', h.id),
-          offset: new Vector3(h.id * 0.13, h.id * 0.07, h.id * 0.09),
-        });
-        const geo = new SphereGeometry(0.34, 20, 16);
-        const nVert = geo.attributes.position.count;
-        geo.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
-        const mesh = new Mesh(geo, mat);
-        mesh.position.copy(holeWorld(board, h.id));
-        mesh.userData.holeId = h.id;
-        pegGroup.add(mesh);
-        pegViews.push({ id: h.id, mesh, mat });
-      } else {
-        mat = new MeshStandardMaterial({ color: '#c47a3a', roughness: 0.45, metalness: 0.05 });
-        const mesh = new Mesh(new SphereGeometry(0.34, 20, 16), mat);
-        mesh.position.copy(holeWorld(board, h.id));
-        mesh.userData.holeId = h.id;
-        pegGroup.add(mesh);
-        pegViews.push({ id: h.id, mesh, mat });
-      }
+    pegIds = board.holes.filter((h) => isOccupied(state, h.id)).map((h) => h.id);
+    if (pegIds.length) {
+      pegMesh = new InstancedMesh(pegGeo, pegMat, pegIds.length);
+      pegMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      pegIds.forEach((id, i) => {
+        dummy.position.copy(holeWorld(board, id));
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        pegMesh!.setMatrixAt(i, dummy.matrix);
+        pegMesh!.setColorAt(i, stickTint('#c47a3a', id));
+      });
+      pegMesh.instanceMatrix.needsUpdate = true;
+      if (pegMesh.instanceColor) pegMesh.instanceColor.needsUpdate = true;
+      pegGroup.add(pegMesh);
     }
     syncSelection();
   }
 
   function applyWoodInPlace(): void {
-    if (!tex) return;
-    const plainTray = new Color('#6b4a2e');
-    const plainPeg = new Color('#c47a3a');
-    const tray = boardGroup.children[0] as Mesh | undefined;
-    if (tray && tray.geometry) {
-      if (!tray.geometry.getAttribute('ao')) {
-        const nVert = tray.geometry.getAttribute('position').count;
-        tray.geometry.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
-      }
-      const next = createWoodMaterial(preset, tex, {
-        longAxis: 0,
-        tint: stickTint('#6b4a2e', 1),
-        offset: new Vector3(0.12, 0.21, 0.07),
-      });
-      const wood = next.userData.wood;
-      if (wood) {
-        wood.uFade.value = woodFade;
-        wood.uPlain.value.set(plainTray.r, plainTray.g, plainTray.b);
-      }
-      const prev = tray.material as MeshStandardMaterial;
-      tray.material = next;
-      prev.dispose();
+    if (!tex || !trayMesh) return;
+    const nextTray = createWoodMaterial(preset, tex, {
+      longAxis: 0,
+      tint: stickTint('#6b4a2e', 1),
+      offset: new Vector3(0.12, 0.21, 0.07),
+    });
+    const tw = nextTray.userData.wood;
+    if (tw) {
+      tw.uFade.value = woodFade;
+      tw.uPlain.value.set(trayPlain.r, trayPlain.g, trayPlain.b);
     }
-    for (const v of pegViews) {
-      if (!v.mesh.geometry.getAttribute('ao')) {
-        const nVert = v.mesh.geometry.getAttribute('position').count;
-        v.mesh.geometry.setAttribute('ao', new Float32BufferAttribute(new Float32Array(nVert).fill(1), 1));
-      }
-      const next = createWoodMaterial(preset, tex, {
+    (trayMesh.material as MeshStandardMaterial).dispose();
+    trayMesh.material = nextTray;
+    // Mid/high: one shared wood material on all pegs (instanceColor keeps per-peg tint).
+    // Low: keep the cheap standard material — cutting wood shader cost is the first FPS lever.
+    if (!lowTier) {
+      const nextPeg = createWoodMaterial(preset, tex, {
         longAxis: 1,
-        tint: stickTint('#c47a3a', v.id),
-        offset: new Vector3(v.id * 0.13, v.id * 0.07, v.id * 0.09),
+        tint: stickTint('#c47a3a', 0),
+        offset: new Vector3(0.13, 0.07, 0.09),
       });
-      const wood = next.userData.wood;
-      if (wood) {
-        wood.uFade.value = woodFade;
-        wood.uPlain.value.set(plainPeg.r, plainPeg.g, plainPeg.b);
+      const pw = nextPeg.userData.wood;
+      if (pw) {
+        pw.uFade.value = woodFade;
+        pw.uPlain.value.set(pegTint.r, pegTint.g, pegTint.b);
       }
-      v.mesh.material = next;
-      v.mat.dispose();
-      v.mat = next;
+      if (pegMesh) pegMesh.material = nextPeg;
+      pegMat.dispose();
+      pegMat = nextPeg;
     }
   }
 
   function setWoodFade(u: number): void {
     woodFade = u;
-    const tray = boardGroup.children[0] as Mesh | undefined;
-    const tw = tray && (tray.material as MeshStandardMaterial).userData?.wood;
+    const tw = trayMesh && (trayMesh.material as MeshStandardMaterial).userData?.wood;
     if (tw) tw.uFade.value = u;
-    for (const v of pegViews) {
-      const w = v.mat.userData?.wood;
-      if (w) w.uFade.value = u;
-    }
+    const pw = pegMat.userData?.wood;
+    if (pw) pw.uFade.value = u;
   }
 
   function syncSelection() {
-    for (const v of pegViews) {
-      const on = selected === v.id;
-      v.mesh.scale.setScalar(on ? 1.15 : 1);
-      v.mat.emissive = new Color(on ? '#5a3010' : '#000000');
-      v.mat.emissiveIntensity = on ? 0.35 : 0;
+    if (pegMesh) {
+      pegIds.forEach((id, i) => {
+        dummy.position.copy(holeWorld(board, id));
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(id === selected ? 0.001 : 1);
+        dummy.updateMatrix();
+        pegMesh!.setMatrixAt(i, dummy.matrix);
+      });
+      pegMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (selected != null && isOccupied(state, selected)) {
+      selectedPeg.position.copy(holeWorld(board, selected));
+      selectedPeg.visible = true;
+    } else {
+      selectedPeg.visible = false;
     }
   }
 
@@ -306,13 +324,20 @@ export async function bootKongming(
     hintsLeft--;
     selected = m.from;
     syncSelection();
-    // flash destination dent
-    const dent = holeMeshes.find((h) => h.userData.holeId === m.to);
-    if (dent) {
-      const mat = dent.material as MeshStandardMaterial;
-      const old = mat.color.clone();
-      mat.color.set('#e8b86d');
-      setTimeout(() => mat.color.copy(old), 600);
+    // flash destination dent (instance color, shared hole material)
+    if (holeMesh) {
+      const idx = holeIds.indexOf(m.to);
+      if (idx >= 0) {
+        holeMesh.setColorAt(idx, holeFlashColor);
+        if (holeMesh.instanceColor) holeMesh.instanceColor.needsUpdate = true;
+        if (holeFlashTimer) window.clearTimeout(holeFlashTimer);
+        holeFlashTimer = window.setTimeout(() => {
+          if (!holeMesh) return;
+          holeMesh.setColorAt(idx, holeColor);
+          if (holeMesh.instanceColor) holeMesh.instanceColor.needsUpdate = true;
+          holeFlashTimer = 0;
+        }, 600);
+      }
     }
     emit();
   }
@@ -442,24 +467,27 @@ export async function bootKongming(
     if (solved) return;
     setPointer(e);
     ray.setFromCamera(pointer, camera);
-    const pegHits = ray.intersectObjects(pegViews.map((v) => v.mesh));
-    if (pegHits.length) {
-      const id = pegHits[0].object.userData.holeId as number;
-      if (selected !== null && selected !== id) {
-        // try jump selected -> this peg's hole? invalid; reselect
-        selected = id;
+    if (pegMesh) {
+      const pegHits = ray.intersectObject(pegMesh);
+      if (pegHits.length && pegHits[0].instanceId != null) {
+        const id = pegIds[pegHits[0].instanceId];
+        if (selected !== null && selected !== id) {
+          selected = id;
+          syncSelection();
+          return;
+        }
+        selected = selected === id ? null : id;
         syncSelection();
+        sound.play('clack', 0.25);
         return;
       }
-      selected = selected === id ? null : id;
-      syncSelection();
-      sound.play('clack', 0.25);
-      return;
     }
-    const holeHits = ray.intersectObjects(holeMeshes);
-    if (holeHits.length && selected !== null) {
-      const to = holeHits[0].object.userData.holeId as number;
-      tryJump(selected, to);
+    if (holeMesh && selected !== null) {
+      const holeHits = ray.intersectObject(holeMesh);
+      if (holeHits.length && holeHits[0].instanceId != null) {
+        const to = holeIds[holeHits[0].instanceId];
+        tryJump(selected, to);
+      }
     }
   };
   renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -536,6 +564,7 @@ export async function bootKongming(
     undo: () => ui.querySelector<HTMLButtonElement>('#undo')?.click(),
     jump: (from: number, to: number) => tryJump(from, to),
     legal: () => legalMoves(state, table),
+    quality: preset.tier,
     select: (id: number | null) => {
       selected = id;
       syncSelection();
@@ -546,9 +575,15 @@ export async function bootKongming(
     dispose: () => {
       running = false;
       cancelAnimationFrame(raf);
+      if (holeFlashTimer) window.clearTimeout(holeFlashTimer);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       ui.innerHTML = '';
+      pegGeo.dispose();
+      holeGeo.dispose();
+      pegMat.dispose();
+      holeMat.dispose();
+      (selectedPeg.material as MeshStandardMaterial).dispose();
       renderer.dispose();
       renderer.domElement.remove();
       delete (window as unknown as { __game?: unknown }).__game;
