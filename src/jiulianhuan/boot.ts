@@ -15,6 +15,7 @@ import {
   Vector3,
   WebGLRenderer,
   SRGBColorSpace,
+  Box3,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { gpuString, resolveQuality } from '../quality';
@@ -33,6 +34,7 @@ import {
 } from './core';
 import { hintMove, solveClearFrom } from './solve';
 import { hudBottomHtml } from '../ui/hudBottom';
+import { fitCameraToBounds } from '../render/scene';
 
 const SPACING = 0.55;
 
@@ -171,6 +173,18 @@ export async function bootJiulian(
       ringViews.push({ index: i, mesh, mat });
     }
   }
+
+  const fitView = (): void => {
+    const w = Math.max(1, stage.clientWidth);
+    const h = Math.max(1, stage.clientHeight);
+    camera.aspect = w / h;
+    scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(root);
+    if (box.isEmpty()) return;
+    const dir = camera.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1e-8) dir.set(0, 2.7, 6.5);
+    fitCameraToBounds(camera, controls, box, dir);
+  };
 
   async function animateToggle(index: number, turningOn: boolean): Promise<void> {
     animating = true;
@@ -364,6 +378,7 @@ export async function bootJiulian(
       rebuildFrame();
       rebuildRings();
       mountUi();
+      fitView();
       emit();
     });
     const refresh = () => {
@@ -384,6 +399,7 @@ export async function bootJiulian(
   rebuildFrame();
   rebuildRings();
   mountUi();
+  fitView();
 
   const onPointerUp = (e: PointerEvent) => {
     if (animating || solved) return;
@@ -400,8 +416,9 @@ export async function bootJiulian(
 
   const onResize = () => {
     renderer.setSize(stage.clientWidth, stage.clientHeight);
-    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.aspect = stage.clientWidth / Math.max(stage.clientHeight, 1);
     camera.updateProjectionMatrix();
+    fitView();
   };
   window.addEventListener('resize', onResize);
 
