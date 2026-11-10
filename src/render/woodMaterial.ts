@@ -83,6 +83,8 @@ uniform vec3 uOff;
 uniform vec3 uTint;
 uniform float uScale;
 uniform float uNormalScale;
+uniform float uFade;
+uniform vec3 uPlain;
 uniform mat3 normalMatrix;
 varying float vAO;
 varying vec3 vObjPos;
@@ -129,9 +131,10 @@ const FRAG_MAP = /* glsl */ `
     woodRough += t.b * w.x;
     nb += w.x * vec3(0.0, d.x, d.y);
   }
-  diffuseColor.rgb *= alb * uTint;
+  diffuseColor.rgb = mix(uPlain, diffuseColor.rgb * alb * uTint, uFade);
   // UDN-style blend in the stick frame, then back to object space
-  woodN = normalize(transpose(uPerm) * nb);
+  woodN = normalize(mix(vObjN, transpose(uPerm) * nb, uFade));
+  woodRough = mix(0.72, woodRough, uFade);
 }
 `;
 
@@ -160,9 +163,9 @@ const FRAG_MAP_CHEAP = /* glsl */ `
     nb += y ? vec3(d.x, 0.0, d.y) : vec3(d.x, d.y, 0.0);
   }
   alb = alb * (alb * (alb * 0.305306 + 0.682171) + 0.012523); // sRGB -> linear (texture stored as raw sRGB)
-  diffuseColor.rgb *= alb * uTint;
-  woodRough = t.b;
-  woodN = normalize(transpose(uPerm) * nb);
+  diffuseColor.rgb = mix(uPlain, diffuseColor.rgb * alb * uTint, uFade);
+  woodRough = mix(0.72, t.b, uFade);
+  woodN = normalize(mix(vObjN, transpose(uPerm) * nb, uFade));
 }
 `;
 
@@ -187,6 +190,8 @@ export function createWoodMaterial(q: QualityPreset, tex: WoodTextures, o: WoodO
     uTint: { value: new Vector3(o.tint.r, o.tint.g, o.tint.b) },
     uScale: { value: o.scale ?? 0.2 },
     uNormalScale: { value: 1.3 },
+    uFade: { value: 1 },
+    uPlain: { value: new Vector3() },
   };
   mat.userData.wood = uniforms;
   mat.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
