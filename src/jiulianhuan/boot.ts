@@ -32,6 +32,7 @@ import {
   toggle,
 } from './core';
 import { hintMove, solveClearFrom } from './solve';
+import { hudBottomHtml } from '../ui/hudBottom';
 
 const SPACING = 0.55;
 
@@ -314,10 +315,12 @@ export async function bootJiulian(
         <select id="speed" class="layout-sel"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select>
         <select id="layout" class="layout-sel">${optsHtml}</select>
       </div>
-      <div class="hint" id="hint">${def.ruleNote}<br/>${def.countingNote}</div>
       <div class="banner" id="banner" hidden><div class="big">九环俱下</div><div class="small"><span id="bmoves"></span> 步 · 最少 ${variant.minMoves}</div></div>
-      <div class="credit" id="credit">规则与最少步见维基九连环 / Baguenaudier · <a href="${def.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a></div>
-      <div class="tier">画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}</div>
+      ${hudBottomHtml({
+        hint: `${def.ruleNote}<br/>${def.countingNote}`,
+        credit: `规则与最少步见维基九连环 / Baguenaudier · <a href="${def.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a>`,
+        tierHtml: `画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}`,
+      })}
     `;
     ui.querySelector('#back')!.addEventListener('click', () => {
       stopDemo();
