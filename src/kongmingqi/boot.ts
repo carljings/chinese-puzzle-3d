@@ -36,6 +36,7 @@ import {
   legalMoves,
 } from './core';
 import { hintMove, validateBoard } from './solve';
+import { hudBottomHtml } from '../ui/hudBottom';
 
 const CELL = 1.05;
 
@@ -281,11 +282,11 @@ export async function bootKongming(
         <select id="layout" class="layout-sel">${boardOpts}</select>
       </div>
       <div class="banner" id="banner" hidden><div class="big" id="btitle">通关</div><div class="small"><span id="bmoves"></span> 步 · 剩 1 子</div></div>
-      <div class="hud-bottom">
-      <div class="hint" id="hint">点选棋子再点空位跳吃 · 正交跳过邻子 · 剩一子通关；目标孔见界面（法式盘不在正中心）</div>
-      <div class="credit" id="credit">盘型出处见数据文件 · <a href="${board.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a>${board.goalIsBoardCenter === false ? ' · 法式开局非整盘中心空（中心空无解）' : ''}</div>
-      <div class="tier">画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}</div>
-      </div>
+      ${hudBottomHtml({
+        hint: '点选棋子再点空位跳吃 · 正交跳过邻子 · 剩一子通关；目标孔见界面（法式盘不在正中心）',
+        credit: `盘型出处见数据文件 · <a href="${board.sources[0]?.url || '#'}" target="_blank" rel="noopener">参考</a>${board.goalIsBoardCenter === false ? ' · 法式开局非整盘中心空（中心空无解）' : ''}`,
+        tierHtml: `画质 ${preset.tier.toUpperCase()}${source === 'auto' ? ' (auto)' : ''} · auto ${auto}`,
+      })}
     `;
     ui.querySelector('#back')!.addEventListener('click', () => opts.onBack());
     ui.querySelector('#reset')!.addEventListener('click', () => {
