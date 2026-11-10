@@ -1,11 +1,26 @@
 import type { Game } from '../game';
 import { saveTier, savedTier, type QualityPreset, type QualitySource, type QualityTier } from '../quality';
 import type { Sound } from '../audio/sound';
+import { hudBottomHtml } from './hudBottom';
 
 const TIER_ZH: Record<QualityTier, string> = { low: '低', mid: '中', high: '高' };
 
 export interface OverlayOptions {
   onBack?: () => void;
+}
+
+function creditHtml(game: Game): string {
+  const src = game.def.sources?.[0];
+  if (!src) return '';
+  const page = src.url;
+  const licence = 'https://creativecommons.org/licenses/by/4.0/deed.zh-hans';
+  const label = (src.title || '榫卯图志').replace(/[<>&"]/g, '');
+  return `<div class="credit" id="credit">
+      造型依据「${label}」·
+      <a href="${page}" target="_blank" rel="noopener noreferrer">榫卯图志 Chinese Joinery</a>
+      · <a href="${licence}" target="_blank" rel="noopener noreferrer license">CC BY 4.0</a>
+      · 本站已转换/改编
+    </div>`;
 }
 
 export function mountOverlay(
@@ -26,6 +41,7 @@ export function mountOverlay(
       <div class="title">${game.def.name.zh}<span>${game.def.name.en}</span></div>
       <div class="stat">步数 Moves <b id="moves">0</b></div>
       <div class="stat">已拆 Freed <b id="freed">0/${game.def.pieces.length}</b></div>
+      <button id="hintbtn" type="button" title="高亮下一步该动的零件">提示 Hint <b id="hintleft">3</b></button>
       <button id="reset" type="button">重置 Reset</button>
       <button id="gear" type="button" aria-label="设置 Settings" title="设置 Settings">⚙</button>
     </div>
@@ -41,10 +57,13 @@ export function mountOverlay(
       <div class="note" id="qnote"></div>
       <div class="row"><span>声音 Sound</span><button type="button" id="snd"></button></div>
     </div>
-    <div class="hint" id="hint">按住木条沿轴拖动 · 拖空白处旋转 · 双指缩放<br/>Drag a stick along an axis · drag empty space to orbit</div>
     <div class="banner" id="banner" hidden><div class="big">解开了</div><div class="small">Solved! · <span id="bmoves"></span> moves</div></div>
-    <div class="tier" id="tier">画质 ${TIER_ZH[q.tier]} ${q.tier.toUpperCase()}${qSource === 'auto' ? ' (auto)' : ''}</div>
-    <div class="fps" id="fps"></div>
+    ${hudBottomHtml({
+      fps: true,
+      tierHtml: `画质 ${TIER_ZH[q.tier]} ${q.tier.toUpperCase()}${qSource === 'auto' ? ' (auto)' : ''}`,
+      hint: '按住木条沿轴拖动 · 拖空白处旋转 · 双指缩放<br/>Drag a stick along an axis · drag empty space to orbit',
+      creditBlock: creditHtml(game),
+    })}
   `;
   const $ = (id: string) => root.querySelector<HTMLElement>('#' + id)!;
   const moves = $('moves');
@@ -52,8 +71,13 @@ export function mountOverlay(
   const banner = $('banner');
   const hint = $('hint');
   const panel = $('settings');
+  const hintBtn = root.querySelector<HTMLButtonElement>('#hintbtn')!;
+  const hintLeft = $('hintleft');
   $('reset').addEventListener('click', () => game.reset());
   $('gear').addEventListener('click', () => (panel.hidden = !panel.hidden));
+  hintBtn.addEventListener('click', () => {
+    game.useHint();
+  });
   if (opts.onBack) {
     $('back').addEventListener('click', () => opts.onBack?.());
   }
@@ -84,6 +108,8 @@ export function mountOverlay(
     freed.textContent = `${game.state.removed.filter(Boolean).length}/${game.def.pieces.length}`;
     banner.hidden = !game.solved;
     $('bmoves').textContent = String(game.state.moveCount);
+    hintLeft.textContent = String(game.hintsLeft);
+    hintBtn.disabled = game.hintsLeft <= 0 || game.solved;
     if (game.state.moveCount > 0) hint.classList.add('faded');
     else hint.classList.remove('faded');
   };

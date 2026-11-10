@@ -113,6 +113,11 @@ URL 参数 `?q=low|mid|high` 或右上角 ⚙ 设置面板手动选（存在 loc
 - 解开：木条以慢动作分解、绕自身长轴轻转后回正，火花粒子 + 光脉冲（中 / 高档有 Bloom），镜头先拉远再慢慢推近并环绕。
 - 声音全部用 WebAudio 现场合成（不是录音，没有版权问题）：落格「嗒」3 个变体、被挡「咚」2 个、抽出「啵」2 个，每次随机挑、不连续重复，并带轻微音高 / 音量抖动。设置里可关。`window.__game.soundLog` 记录每次播放；`npm run export-sounds` 把各个变体导出成 WAV。
 
+
+## 第三方造型许可（PRODUCT-77 九根）
+
+九根「小菠萝」体素与拆解序列改编自 [榫卯图志 / Chinese Joinery](https://chinesejoinery.com/zh/luban-lock/pineapple-small/)（兰木），源站写明 **许可 CC BY 4.0**（详见 `LICENSES.md` 引文）。游戏内 `#luban9` 界面底部有出处与许可证链接；本仓库做了体素/逐步解法转换与改编。
+
 ## 素材来源
 
 见 `public/tex/SOURCES.md`。贴图：Poly Haven「Cherry Veneer」（CC0），端面纹理和声音由本仓库脚本生成（CC0）。

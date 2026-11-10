@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { WebGLRenderer } from 'three';
-import { loadLuban6 } from './data/loadPuzzle';
+import { loadPuzzle } from './data/loadPuzzle';
 import { Game } from './game';
 import { attachDragInput, dragDebug } from './input/drag';
 import { gpuString, resolveQuality } from './quality';
@@ -22,10 +22,7 @@ export async function bootGame(
   ui: HTMLElement,
   opts: { onBack: () => void },
 ): Promise<BootHandles> {
-  if (puzzleId !== 'luban6') {
-    throw new Error(`puzzle not implemented: ${puzzleId}`);
-  }
-  const def = loadLuban6();
+  const def = loadPuzzle(puzzleId);
   document.title = `${def.name.zh} · ${def.name.en}`;
 
   const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -149,6 +146,14 @@ function installHook(
     },
     playSolution: (ms?: number) => game.playSolution(ms),
     reset: () => game.reset(),
+    useHint: () => game.useHint(),
+    get hintsLeft() {
+      return game.hintsLeft;
+    },
+    nextHintPiece: () => {
+      const i = game.nextHintPiece();
+      return i < 0 ? null : def.pieces[i].id;
+    },
     get lastDrag() {
       return { ...dragDebug };
     },

@@ -39,6 +39,8 @@ export interface PuzzleDef {
   pieces: PieceDef[];
   /** Known disassembly sequence, one grid step per entry. */
   solution: MoveDef[];
+  /** Optional citations for the piece geometry / solution (PRODUCT-77+). */
+  sources?: Array<{ title: string; url: string; url_en?: string; licence?: string; note?: string }>;
 }
 
 export interface Move {

@@ -1,5 +1,6 @@
 import type { PuzzleDef } from '../core/types';
 import luban6 from './puzzles/luban6.json';
+import luban9 from './puzzles/luban9.json';
 
 /** Light runtime validation so a broken data edit fails loudly. */
 export function validatePuzzle(raw: unknown): PuzzleDef {
@@ -21,4 +22,20 @@ export function validatePuzzle(raw: unknown): PuzzleDef {
 
 export function loadLuban6(): PuzzleDef {
   return validatePuzzle(structuredClone(luban6));
+}
+
+export function loadLuban9(): PuzzleDef {
+  return validatePuzzle(structuredClone(luban9));
+}
+
+/** Load a registered playable puzzle by catalog / hash id. */
+export function loadPuzzle(id: string): PuzzleDef {
+  switch (id) {
+    case 'luban6':
+      return loadLuban6();
+    case 'luban9':
+      return loadLuban9();
+    default:
+      throw new Error(`puzzle not implemented: ${id}`);
+  }
 }

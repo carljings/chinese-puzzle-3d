@@ -19,10 +19,10 @@ describe('PRODUCT-82 catalog', () => {
     ]);
   });
 
-  it('only the six-stick lock is playable for now', () => {
-    expect(playableIds()).toEqual(['luban6']);
+  it('luban6 and luban9 are playable; the rest are coming', () => {
+    expect(playableIds()).toEqual(['luban6', 'luban9']);
     for (const e of CATALOG) {
-      if (e.id === 'luban6') expect(e.status).toBe('playable');
+      if (e.id === 'luban6' || e.id === 'luban9') expect(e.status).toBe('playable');
       else expect(e.status).toBe('coming');
     }
   });
@@ -42,6 +42,7 @@ describe('PRODUCT-82 catalog', () => {
 
   it('findEntry looks up by id', () => {
     expect(findEntry('luban6')?.name.zh).toBe('六根鲁班锁');
+    expect(findEntry('luban9')?.name.zh).toBe('九根鲁班锁');
     expect(findEntry('missing')).toBeUndefined();
   });
 });
@@ -53,14 +54,14 @@ describe('PRODUCT-82 hash router', () => {
     expect(parseHash('#/').kind).toBe('picker');
   });
 
-  it('playable deep-link opens the game', () => {
-    const r = parseHash('#luban6');
-    expect(r).toEqual({ kind: 'game', id: 'luban6', entry: findEntry('luban6') });
-    expect(parseHash('#/luban6').kind).toBe('game');
+  it('playable deep-links open the game', () => {
+    expect(parseHash('#luban6')).toEqual({ kind: 'game', id: 'luban6', entry: findEntry('luban6') });
+    expect(parseHash('#luban9')).toEqual({ kind: 'game', id: 'luban9', entry: findEntry('luban9') });
+    expect(parseHash('#/luban9').kind).toBe('game');
   });
 
   it('coming-soon or unknown ids fall back to picker (no 404)', () => {
-    expect(parseHash('#luban9').kind).toBe('picker');
+    expect(parseHash('#luban12').kind).toBe('picker');
     expect(parseHash('#nope').kind).toBe('picker');
   });
 });
