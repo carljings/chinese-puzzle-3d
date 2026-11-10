@@ -265,18 +265,30 @@ export async function bootYuanyang(
     }
   };
   async function applyEnv(): Promise<void> {
-    const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
-    const room = new RoomEnvironment();
-    const pmrem = new PMREMGenerator(renderer);
-    const tex = pmrem.fromScene(room, 0.04).texture;
-    envTex = tex;
-    scene.environment = tex;
-    scene.environmentIntensity = 0;
-    room.dispose();
-    pmrem.dispose();
-    await fadeUniform((u) => {
-      scene.environmentIntensity = 1.05 * u;
-    });
+    if (preset.pmremEnv) {
+      const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+      const room = new RoomEnvironment();
+      const pmrem = new PMREMGenerator(renderer);
+      const tex = pmrem.fromScene(room, 0.04).texture;
+      envTex = tex;
+      scene.environment = tex;
+      scene.environmentIntensity = 0;
+      room.dispose();
+      pmrem.dispose();
+      await fadeUniform((u) => {
+        scene.environmentIntensity = 1.05 * u;
+      });
+    } else {
+      // Low tier: tiny pre-baked CubeUV studio. No runtime PMREM
+      // (fromScene is ~2.7s on software GL). Shared 益智铁 helper.
+      const { loadIronEnv, IRON_ENV_DEFAULT_INTENSITY } = await import('../ironring/env');
+      envTex = await loadIronEnv();
+      scene.environment = envTex;
+      scene.environmentIntensity = 0;
+      await fadeUniform((u) => {
+        scene.environmentIntensity = IRON_ENV_DEFAULT_INTENSITY * u;
+      });
+    }
     markBoot('fullyTextured');
   }
   const tick = () => {
@@ -288,16 +300,10 @@ export async function bootYuanyang(
       firstMarked = true;
       markBoot('firstFrame');
       raiseBacking();
-      // Low tier has pmremEnv=false: the first-frame lights are the final look.
-      // fromScene(RoomEnvironment) is ~2.7s on software GL and would miss <=1.5s.
-      if (preset.pmremEnv) {
-        void applyEnv().catch((e) => {
-          console.warn('env upgrade failed', e);
-          markBoot('fullyTextured');
-        });
-      } else {
+      void applyEnv().catch((e) => {
+        console.warn('env upgrade failed', e);
         markBoot('fullyTextured');
-      }
+      });
     }
     raf = requestAnimationFrame(tick);
   };

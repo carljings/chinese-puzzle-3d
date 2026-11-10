@@ -6,6 +6,7 @@
  * - types: `Vec3`, `WireCenterline`, `RigidPose`, `IronEstimates`
  * - collision: `segmentDistance`, `minPolylineDistance`, `transformCenterline`, `wiresClear`
  * - wire: `makeMetalMaterial`, `makeWireTube`, `resampleCenterline`, `IRONRING_API`
+ * - env: `loadIronEnv`, `configureIronEnvTexture` (pre-baked studio, no runtime PMREM)
  *
  * Pieces are rigid polylines; collision treats wires as cylinders of diameter
  * `IronEstimates.wireDiameterCm`. Games own their control-point geometry and
@@ -25,3 +26,9 @@ export {
   resampleCenterline,
   IRONRING_API,
 } from './wire';
+export {
+  loadIronEnv,
+  configureIronEnvTexture,
+  IRON_ENV_DEFAULT_INTENSITY,
+  IRON_ENV_URL,
+} from './env';

@@ -10,6 +10,8 @@ import {
   resampleCenterline,
   transformCenterline,
   wiresClear,
+  loadIronEnv,
+  configureIronEnvTexture,
   type WireCenterline,
   type RigidPose,
   type IronEstimates,
@@ -31,6 +33,7 @@ import {
 | `transformCenterline` | apply rigid pose |
 | `wiresClear` | collision predicate |
 | `segmentDistance` / `minPolylineDistance` | low-level metrics |
+| `loadIronEnv` / `configureIronEnvTexture` | pre-baked CubeUV studio env for low-tier metal (no runtime PMREM); load after first frame and fade `scene.environmentIntensity` |
 
 ## Non-goals
 - Does **not** own puzzle-specific control points or solution paths.
