@@ -205,40 +205,9 @@ export async function bootHuarong(
   if (preset.textureSize === 1024) {
     void woodModPromise.then((m) => m.prefetchWoodBlobs(1024));
   }
-  const woodPromise: Promise<WoodApi | null> = woodModPromise
-    .then((mod) =>
-      mod.loadWoodTextures(preset, maxAniso, {
-        // Defer GPU upload until the wood program has compiled so initTexture
-        // does not contend with compileAsync on the single GL thread.
-        onTexture: (tex) => pendingWoodUploads.push(tex),
-      }).then((tex) => ({
-        tex,
-        createWoodMaterial: mod.createWoodMaterial,
-        stickTint: mod.stickTint,
-      })),
-    )
-    .then((api) => {
-      woodApi = api;
-      mark('woodDecoded');
-      return api;
-    })
-    .catch((e) => {
-      console.warn('wood textures unavailable', e);
-      mark('woodFailed');
-      return null;
-    });
-  // Kick atlas decode immediately (preload link + fetch may already be in flight).
-  const atlasPromise = loadLabelAtlasTexture()
-    .then((tex) => {
-      labelAtlasTex = tex;
-      mark('labelAtlasDecoded');
-      return tex;
-    })
-    .catch((e) => {
-      console.warn('label atlas unavailable', e);
-      mark('labelAtlasFailed');
-      return null;
-    });
+  // HTTP prefetch (bootGame preload + blob cache) may already be in flight.
+  // Decode (createImageBitmap) starts after the plain first frame so it cannot
+  // steal CPU from the first compile+render on software GL.
 
   const scene = new Scene();
   scene.background = new Color('#efe6d6');
@@ -363,6 +332,40 @@ export async function bootHuarong(
   }
   renderer.render(scene, camera);
   mark('firstFrame');
+
+  const woodPromise: Promise<WoodApi | null> = woodModPromise
+    .then((mod) =>
+      mod.loadWoodTextures(preset, maxAniso, {
+        // Defer GPU upload until the wood program has compiled so initTexture
+        // does not contend with compileAsync on the single GL thread.
+        onTexture: (tex) => pendingWoodUploads.push(tex),
+      }).then((tex) => ({
+        tex,
+        createWoodMaterial: mod.createWoodMaterial,
+        stickTint: mod.stickTint,
+      })),
+    )
+    .then((api) => {
+      woodApi = api;
+      mark('woodDecoded');
+      return api;
+    })
+    .catch((e) => {
+      console.warn('wood textures unavailable', e);
+      mark('woodFailed');
+      return null;
+    });
+  const atlasPromise = loadLabelAtlasTexture()
+    .then((tex) => {
+      labelAtlasTex = tex;
+      mark('labelAtlasDecoded');
+      return tex;
+    })
+    .catch((e) => {
+      console.warn('label atlas unavailable', e);
+      mark('labelAtlasFailed');
+      return null;
+    });
 
   function dummyWoodTextures(): import('../render/woodMaterial').WoodTextures {
     const mk = () => {
