@@ -14,6 +14,7 @@ import {
   WebGLRenderer,
   AmbientLight,
   DirectionalLight,
+  DataTexture,
   SRGBColorSpace,
   Float32BufferAttribute,
 } from 'three';
@@ -35,6 +36,9 @@ import {
 } from './core';
 import { validateLayout } from './solve';
 import { hudBottomHtml } from '../ui/hudBottom';
+
+// Start the wood chunk as soon as this module evaluates (bootGame also prefetches JPGs).
+const woodModPromise = import('../render/woodMaterial');
 
 const CELL = 1.05;
 const GAP = 0.06;
@@ -214,6 +218,7 @@ export async function bootHuarong(
   mark('rendererReady');
 
   // Kick off wood decode immediately, in parallel with the first plain frame.
+  // JPGs may already be in-flight from bootGame's prefetch.
   type WoodApi = {
     tex: import('../render/woodMaterial').WoodTextures;
     createWoodMaterial: typeof import('../render/woodMaterial').createWoodMaterial;
@@ -221,9 +226,21 @@ export async function bootHuarong(
   };
   let woodApi: WoodApi | null = null;
   let woodResolvedBeforeFirstFrame = false;
-  const woodPromise: Promise<WoodApi | null> = import('../render/woodMaterial')
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  if (preset.textureSize === 1024) {
+    void woodModPromise.then((m) => m.prefetchWoodBlobs(1024));
+  }
+  const woodPromise: Promise<WoodApi | null> = woodModPromise
     .then((mod) =>
-      mod.loadWoodTextures(preset, renderer.capabilities.getMaxAnisotropy()).then((tex) => ({
+      mod.loadWoodTextures(preset, maxAniso, {
+        onTexture: (tex) => {
+          try {
+            renderer.initTexture(tex);
+          } catch {
+            /* upload is best-effort; first wood frame will upload if this fails */
+          }
+        },
+      }).then((tex) => ({
         tex,
         createWoodMaterial: mod.createWoodMaterial,
         stickTint: mod.stickTint,
@@ -240,6 +257,45 @@ export async function bootHuarong(
       return null;
     });
   const fontsPromise = waitFonts(400);
+
+  function dummyWoodTextures(): import('../render/woodMaterial').WoodTextures {
+    const mk = () => {
+      const d = new DataTexture(new Uint8Array([180, 140, 100, 255]), 1, 1);
+      d.needsUpdate = true;
+      return d;
+    };
+    return { sideAlbedo: mk(), endAlbedo: mk(), sideNR: mk(), endNR: mk() };
+  }
+
+  function compileWoodProgram(
+    createWoodMaterial: WoodApi['createWoodMaterial'],
+  ): Promise<void> {
+    const mat = createWoodMaterial(preset, dummyWoodTextures(), {
+      longAxis: 0,
+      tint: new Color('#ffffff'),
+      offset: new Vector3(),
+    });
+    const mesh = new Mesh(new BoxGeometry(1, 1, 1), mat);
+    const s = new Scene();
+    s.add(new AmbientLight(0xfff6e8, 0.85));
+    const sun = new DirectionalLight(0xfff3e2, 1.6);
+    sun.position.set(4, 10, 6);
+    s.add(sun);
+    s.add(mesh);
+    const c = new PerspectiveCamera(42, 1, 0.1, 100);
+    c.position.set(0, 0, 3);
+    c.lookAt(0, 0, 0);
+    const compileAsync = (
+      renderer as WebGLRenderer & {
+        compileAsync?: (scene: Scene, camera: PerspectiveCamera) => Promise<void>;
+      }
+    ).compileAsync;
+    const done = compileAsync ? compileAsync.call(renderer, s, c) : Promise.resolve(renderer.compile(s, c));
+    return Promise.resolve(done).then(() => undefined).finally(() => {
+      mat.dispose();
+      mesh.geometry.dispose();
+    });
+  }
 
   const scene = new Scene();
   scene.background = new Color('#efe6d6');
@@ -365,6 +421,17 @@ export async function bootHuarong(
   renderer.render(scene, camera);
   if (woodApi) woodResolvedBeforeFirstFrame = true;
   mark('firstFrame');
+
+  // Compile the wood program now (KHR_parallel_shader_compile when available), overlapping texture decode.
+  const woodShaderPromise = woodModPromise
+    .then((mod) => compileWoodProgram(mod.createWoodMaterial))
+    .then(() => {
+      mark('woodShaderCompiled');
+    })
+    .catch((e) => {
+      console.warn('wood shader precompile failed', e);
+      mark('woodShaderFailed');
+    });
 
   function applyWoodLayer(v: View, fade: number, commit: boolean): void {
     if (!woodApi) return;
@@ -635,7 +702,7 @@ export async function bootHuarong(
       labelsReady = true;
       mark('labelsReady');
     })();
-    const [api] = await Promise.all([woodPromise, labelsPromise]);
+    const [api] = await Promise.all([woodPromise, labelsPromise, woodShaderPromise]);
     if (!api) {
       for (const v of views) attachLabel(v.mesh, v.name, v.w, v.h, 1);
       timing.fadeDuration = 0;
@@ -650,18 +717,8 @@ export async function bootHuarong(
       return;
     }
     // Swap to the wood shader at uFade=0 (still looks like the plain first frame, no pop).
+    // The wood program was precompiled in parallel with decode, so this should not hitch.
     setFade(0);
-    const compileAsync = (
-      renderer as WebGLRenderer & {
-        compileAsync?: (s: Scene, c: PerspectiveCamera) => Promise<void>;
-      }
-    ).compileAsync;
-    try {
-      if (compileAsync) await compileAsync.call(renderer, scene, camera);
-      else renderer.compile(scene, camera);
-    } catch {
-      /* */
-    }
     mark('texturesMounted');
     const skipFade = woodResolvedBeforeFirstFrame || fadePause;
     const hook = window as unknown as { __fadeReady?: boolean };

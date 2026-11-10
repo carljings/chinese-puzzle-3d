@@ -21,28 +21,106 @@ export interface WoodTextures {
   endNR: Texture;
 }
 
-/** Load the CC0 wood set for a tier (see public/tex/SOURCES.md). Resolves when all four are decoded. */
-export async function loadWoodTextures(q: QualityPreset, maxAniso: number): Promise<WoodTextures> {
+type WoodSpec = { key: keyof WoodTextures; file: string; srgb: boolean };
+
+export function woodTextureSpecs(q: Pick<QualityPreset, 'textureSize'>): WoodSpec[] {
   const side = q.textureSize === 1024 ? '1k' : '512';
   const end = q.textureSize === 1024 ? '512' : '256';
-  const loader = new TextureLoader();
   const base = `${import.meta.env.BASE_URL}tex/`;
-  // Low tier decodes sRGB in the shader (3 madds): sRGB texture formats are notably slower to
-  // sample on software rasterisers (SwiftShader) and some mobile GPUs.
-  const load = (f: string, srgb: boolean) =>
-    loader.loadAsync(base + f).then((t) => {
-      t.wrapS = t.wrapT = RepeatWrapping;
-      t.colorSpace = srgb && q.woodDetail ? SRGBColorSpace : LinearSRGBColorSpace;
-      t.anisotropy = Math.min(q.anisotropy, maxAniso);
-      return t;
+  return [
+    { key: 'sideAlbedo', file: `${base}wood_side_albedo_${side}.jpg`, srgb: true },
+    { key: 'endAlbedo', file: `${base}wood_end_albedo_${end}.jpg`, srgb: true },
+    { key: 'sideNR', file: `${base}wood_side_nr_${side}.jpg`, srgb: false },
+    { key: 'endNR', file: `${base}wood_end_nr_${end}.jpg`, srgb: false },
+  ];
+}
+
+const woodBlobCache = new Map<string, Promise<Blob>>();
+
+function blobFor(url: string): Promise<Blob> {
+  let p = woodBlobCache.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`wood texture ${url} failed: ${r.status}`);
+      return r.blob();
     });
-  const [sideAlbedo, endAlbedo, sideNR, endNR] = await Promise.all([
-    load(`wood_side_albedo_${side}.jpg`, true),
-    load(`wood_end_albedo_${end}.jpg`, true),
-    load(`wood_side_nr_${side}.jpg`, false),
-    load(`wood_end_nr_${end}.jpg`, false),
-  ]);
-  return { sideAlbedo, sideNR, endAlbedo, endNR };
+    woodBlobCache.set(url, p);
+  }
+  return p;
+}
+
+/** Kick off HTTP fetches early (e.g. from the puzzle router) so decode can start sooner. */
+export function prefetchWoodBlobs(textureSize: 512 | 1024 = 512): void {
+  for (const spec of woodTextureSpecs({ textureSize })) blobFor(spec.file);
+}
+
+function configureWoodTexture(t: Texture, srgb: boolean, q: QualityPreset, maxAniso: number): Texture {
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.colorSpace = srgb && q.woodDetail ? SRGBColorSpace : LinearSRGBColorSpace;
+  t.anisotropy = Math.min(q.anisotropy, maxAniso);
+  t.needsUpdate = true;
+  return t;
+}
+
+function blobToImage(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = (e) => {
+      URL.revokeObjectURL(url);
+      reject(e);
+    };
+    img.src = url;
+  });
+}
+
+async function decodeWoodTexture(url: string, srgb: boolean, q: QualityPreset, maxAniso: number): Promise<Texture> {
+  if (typeof fetch !== 'function') {
+    const loader = new TextureLoader();
+    const t = await loader.loadAsync(url);
+    return configureWoodTexture(t, srgb, q, maxAniso);
+  }
+  const blob = await blobFor(url);
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(blob, {
+        premultiplyAlpha: 'none',
+        // Low tier decodes sRGB in the shader; skip the browser conversion (faster, matches TextureLoader+Linear).
+        colorSpaceConversion: srgb && q.woodDetail ? 'default' : 'none',
+        imageOrientation: 'flipY',
+      });
+      const t = new Texture(bitmap);
+      t.flipY = false;
+      return configureWoodTexture(t, srgb, q, maxAniso);
+    } catch {
+      /* fall through to HTMLImageElement */
+    }
+  }
+  const img = await blobToImage(blob);
+  const t = new Texture(img);
+  t.flipY = true;
+  return configureWoodTexture(t, srgb, q, maxAniso);
+}
+
+/** Load the CC0 wood set for a tier (see public/tex/SOURCES.md). Resolves when all four are decoded. */
+export async function loadWoodTextures(
+  q: QualityPreset,
+  maxAniso: number,
+  opts?: { onTexture?: (t: Texture) => void },
+): Promise<WoodTextures> {
+  const specs = woodTextureSpecs(q);
+  const entries = await Promise.all(
+    specs.map(async (spec) => {
+      const t = await decodeWoodTexture(spec.file, spec.srgb, q, maxAniso);
+      opts?.onTexture?.(t);
+      return [spec.key, t] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as unknown as WoodTextures;
 }
 
 /** Permutation that puts the stick's long axis first: q = P * p  ->  q.x = long, q.y/q.z = cross-section. */
