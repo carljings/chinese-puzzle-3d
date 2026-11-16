@@ -1,4 +1,5 @@
 import {
+  ACESFilmicToneMapping,
   AmbientLight,
   Color,
   DirectionalLight,
@@ -44,7 +45,7 @@ function metalMat(color: string, presetMetal = 0.88): MeshStandardMaterial {
     color,
     metalness: presetMetal,
     roughness: 0.28,
-    envMapIntensity: 1.2,
+    envMapIntensity: 1.45,
   });
 }
 
@@ -72,6 +73,8 @@ export async function bootJiulian(
   renderer.setPixelRatio(1);
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   stage.appendChild(renderer.domElement);
 
   const scene = new Scene();

@@ -53,4 +53,17 @@ describe('pre-baked iron-wire environment (益智铁)', () => {
     expect(src).toMatch(/loadIronEnv/);
     expect(src.indexOf('void applyEnv()')).toBeGreaterThan(src.indexOf("markBoot('firstFrame')"));
   });
+
+  it('80 uses the same ACES tone mapping and material env intensity as 81 low-tier', () => {
+    const src80 = readFileSync(resolve('src/jiulianhuan/boot.ts'), 'utf8');
+    const src81 = readFileSync(resolve('src/yuanyangkou/boot.ts'), 'utf8');
+    const metal = readFileSync(resolve('src/ironring/wire.ts'), 'utf8');
+    expect(src80).toMatch(/ACESFilmicToneMapping/);
+    expect(src81).toMatch(/ACESFilmicToneMapping/);
+    expect(src80).toMatch(/toneMappingExposure = 1\.08/);
+    expect(src81).toMatch(/toneMappingExposure = 1\.08/);
+    expect(src80).toMatch(/envMapIntensity:\s*1\.45/);
+    expect(metal).toMatch(/envMapIntensity:\s*1\.45/);
+    expect(src80).toMatch(/IRON_ENV_DEFAULT_INTENSITY/);
+  });
 });
